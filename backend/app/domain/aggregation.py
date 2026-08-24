@@ -96,11 +96,17 @@ def aggregate(
 
     rows: list[AggregatedRow] = []
     for position in range(len(means)):
+        bucket_count = int(counts.iloc[position])
+        if bucket_count == 0:
+            # ``resample`` materialises every bin in the index range; bins
+            # without samples (data gaps) are not part of the dataset and
+            # would render as null noise in charts — skip them.
+            continue
         bucket_timestamp = means.index[position]
         rows.append(
             AggregatedRow(
                 bucket_start_utc=bucket_timestamp.to_pydatetime().astimezone(UTC),
-                count=int(counts.iloc[position]),
+                count=bucket_count,
                 temperature=_or_none(means.iloc[position, 0]),
                 pressure=_or_none(means.iloc[position, 1]),
                 speed=_or_none(means.iloc[position, 2]),

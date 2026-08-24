@@ -121,3 +121,14 @@ class TestEdges:
         rows = aggregate([sample], Aggregation.HOURLY, UTC_TZ)
         assert len(rows) == 1
         assert rows[0].count == 1
+
+    def test_gap_days_do_not_emit_empty_buckets(self) -> None:
+        # Samples on Jan 5 and Jan 20 only: pandas resample would
+        # materialise 16 daily bins; gap days must be skipped.
+        samples = [
+            obs(datetime(2024, 1, 5, 12, tzinfo=UTC)),
+            obs(datetime(2024, 1, 20, 12, tzinfo=UTC)),
+        ]
+        rows = aggregate(samples, Aggregation.DAILY, UTC_TZ)
+        assert [row.bucket_start_utc.day for row in rows] == [5, 20]
+        assert all(row.count == 1 for row in rows)

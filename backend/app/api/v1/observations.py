@@ -4,29 +4,22 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.deps import get_observations_service
 from app.api.v1.schemas import (
-    MAX_WINDOW_DAYS,
     CacheInfoOut,
     MetaOut,
     ObservationsResponse,
     OutputFormat,
     RowOut,
-    parse_naive_datetime,
+    build_observations_request,
     parse_timezone,
-    validate_types,
 )
-from app.core.errors import ApiError
 from app.domain.aggregation import Aggregation
 from app.domain.models import Metric
-from app.domain.stations import STATIONS, resolve_station
-from app.domain.timezones import localize, to_utc
-from app.service.observations import ObservationsRequest
 from app.sync.service import ObservationsService
 
 router = APIRouter(tags=["observations"])
@@ -87,40 +80,17 @@ async def list_observations(
     limit: Annotated[int, Query(ge=1, le=50_000)] = 10_000,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Response:
-    start_naive = parse_naive_datetime(start, "start")
-    end_naive = parse_naive_datetime(end, "end")
-    tzinfo, tz_name = parse_timezone(tz)
-
-    if end_naive <= start_naive:
-        raise ApiError(422, "Invalid range", "'end' must be later than 'start'.")
-    if end_naive - start_naive > timedelta(days=MAX_WINDOW_DAYS):
-        raise ApiError(
-            422,
-            "Range too large",
-            f"Window exceeds the {MAX_WINDOW_DAYS // 365}-year guard; split the query.",
-        )
-
-    resolved = resolve_station(station)
-    if resolved is None:
-        valid = ", ".join(station_.slug for station_ in STATIONS.values())
-        raise ApiError(422, "Unknown station", f"Unknown station '{station}'. Valid: {valid}.")
-
-    request = ObservationsRequest(
-        station=resolved,
-        start_utc=to_utc(localize(start_naive, tzinfo)),
-        end_utc=to_utc(localize(end_naive, tzinfo)),
-        aggregation=aggregation,
-        types=validate_types(types),
-    )
+    request = build_observations_request(station, start, end, tz, aggregation, types)
+    _, tz_name = parse_timezone(tz)
 
     result = await service.get_observations(request)
     total = len(result.rows)
     windowed = result.rows[offset : offset + limit]
     rows = [RowOut(**row.as_dict()) for row in windowed]
     meta = MetaOut(
-        station=resolved.slug,
-        station_label=resolved.label,
-        station_aemet_id=resolved.aemet_id,
+        station=request.station.slug,
+        station_label=request.station.label,
+        station_aemet_id=request.station.aemet_id,
         start_utc=request.start_utc.isoformat(),
         end_utc=request.end_utc.isoformat(),
         input_timezone=tz_name,

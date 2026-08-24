@@ -257,6 +257,26 @@ class ObservationsService:
             ],
         }
 
+    async def mark_window_synced(
+        self, station: Station, start_utc: datetime, end_utc: datetime
+    ) -> datetime:
+        """Record coverage for a window whose data is already persisted.
+
+        Used by the streaming endpoint after fetching a wide window chunk by
+        chunk: every chunk has been upserted, so the full span is covered —
+        recording it turns the final aggregation read into a pure cache hit
+        instead of re-fetching the whole range from AEMET.
+        """
+        now = self._clock()
+        await self._repository.record_sync_window(station, start_utc, end_utc, 0, fetched_at=now)
+        logger.info(
+            "sync.window.marked station=%s window=[%s..%s]",
+            station.slug,
+            start_utc,
+            end_utc,
+        )
+        return now
+
     # ------------------------------------------------------------------ #
     # background incremental sync (FR-18)                                #
     # ------------------------------------------------------------------ #

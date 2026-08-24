@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from datetime import tzinfo as tzinfo_type
 from enum import StrEnum
 
@@ -12,7 +12,9 @@ from pydantic import BaseModel
 from app.core.errors import ApiError
 from app.domain.aggregation import Aggregation
 from app.domain.models import Metric
-from app.domain.timezones import parse_tz
+from app.domain.stations import STATIONS, resolve_station
+from app.domain.timezones import localize, parse_tz, to_utc
+from app.service.observations import ObservationsRequest
 
 _NAIVE_DATETIME_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 
@@ -51,6 +53,46 @@ def parse_timezone(value: str | None) -> tuple[tzinfo_type, str]:
 def validate_types(types: list[Metric]) -> frozenset[Metric]:
     """Deduplicate; empty selection means *all* metrics (FR-8)."""
     return frozenset(types) if types else frozenset(Metric)
+
+
+def build_observations_request(
+    station: str,
+    start: str,
+    end: str,
+    tz: str | None,
+    aggregation: Aggregation,
+    types: list[Metric],
+) -> ObservationsRequest:
+    """Validate raw query parameters into an UTC-normalised request.
+
+    Shared by the JSON/CSV endpoint and the SSE streaming endpoint so both
+    surfaces enforce identical rules (FR-4..FR-8). Raises :class:`ApiError`.
+    """
+    start_naive = parse_naive_datetime(start, "start")
+    end_naive = parse_naive_datetime(end, "end")
+    tzinfo, _ = parse_timezone(tz)
+
+    if end_naive <= start_naive:
+        raise ApiError(422, "Invalid range", "'end' must be later than 'start'.")
+    if end_naive - start_naive > timedelta(days=MAX_WINDOW_DAYS):
+        raise ApiError(
+            422,
+            "Range too large",
+            f"Window exceeds the {MAX_WINDOW_DAYS // 365}-year guard; split the query.",
+        )
+
+    resolved = resolve_station(station)
+    if resolved is None:
+        valid = ", ".join(station_.slug for station_ in STATIONS.values())
+        raise ApiError(422, "Unknown station", f"Unknown station '{station}'. Valid: {valid}.")
+
+    return ObservationsRequest(
+        station=resolved,
+        start_utc=to_utc(localize(start_naive, tzinfo)),
+        end_utc=to_utc(localize(end_naive, tzinfo)),
+        aggregation=aggregation,
+        types=validate_types(types),
+    )
 
 
 # --------------------------------------------------------------------------- #

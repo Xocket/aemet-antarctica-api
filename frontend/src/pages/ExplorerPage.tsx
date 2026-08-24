@@ -1,4 +1,4 @@
-/** Main Scientific Explorer Page with full interactive map, timeline picker, and engineering feasibility. */
+/** Main Scientific Explorer Page with clean station cards, modern date picker, and feasibility panel. */
 
 import { useMemo, useRef, useState } from "react";
 
@@ -10,7 +10,6 @@ import { Header } from "../components/Header";
 import { IconAlertTriangle, IconInfo } from "../components/Icons";
 import { MetricCharts } from "../components/MetricCharts";
 import { SettingsDrawer } from "../components/SettingsDrawer";
-import { StationModal } from "../components/StationModal";
 import { StatusSummary } from "../components/StatusSummary";
 import { useSettings } from "../context/SettingsContext";
 import { useObservations, useStations } from "../hooks/useApi";
@@ -19,11 +18,9 @@ import type { QueryFilters } from "../types/api";
 export function ExplorerPage() {
   const { settings } = useSettings();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [activeModalStation, setActiveModalStation] = useState<string | null>(null);
-  const [isOfflineOnly, setIsOfflineOnly] = useState(false);
   const [queryDurationMs, setQueryDurationMs] = useState<number | null>(null);
 
-  // Initial verified 2026 campaign default
+  // Default initial query filters
   const initialFilters = useMemo<QueryFilters>(
     () => ({
       station: settings.defaultStation || "juan_carlos_i",
@@ -99,23 +96,14 @@ export function ExplorerPage() {
         onClose={() => setIsSettingsOpen(false)}
       />
 
-      {/* Geological & Wikipedia Reference Modal */}
-      <StationModal
-        stationSlug={activeModalStation}
-        onClose={() => setActiveModalStation(null)}
-      />
-
-      {/* Interactive Filter Card with Polar Map and Timeline */}
+      {/* Interactive Filter Card with Station Cards and Date Picker */}
       <FilterBar
         filters={filters}
         stations={stationOptions}
         onChange={setFilters}
         onSubmit={handleRunQuery}
         onCancel={handleCancelQuery}
-        onOpenStationModal={setActiveModalStation}
         loading={isFetching}
-        isOfflineOnly={isOfflineOnly}
-        onToggleOfflineOnly={setIsOfflineOnly}
       />
 
       {/* Error Alert State */}
@@ -134,7 +122,7 @@ export function ExplorerPage() {
           <IconInfo size={28} className="state-icon" />
           <h3 className="state-title">Ready for Antarctic Timeseries Exploration</h3>
           <p className="state-desc">
-            Select a station from the map or pick an Austral Summer campaign above, then click <strong>Run Timeseries Query</strong>.
+            Select a station card and choose your time window above, then click <strong>Run Timeseries Query</strong>.
           </p>
         </div>
       ) : null}
@@ -145,7 +133,7 @@ export function ExplorerPage() {
           <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3 }} />
           <h3 className="state-title">Synchronizing Antarctic Telemetry…</h3>
           <p className="state-desc">
-            Consulting persistent SQLite WAL cache and downloading monthly campaign data chunks from AEMET OpenData.
+            Fetching continuous meteorological observations and aggregating timeseries data.
           </p>
           <button
             type="button"
@@ -161,12 +149,11 @@ export function ExplorerPage() {
       {/* Results View */}
       {response ? (
         <>
-          {/* Metadata Summary Chips, Query Stopwatch & Polar Winter Notice */}
+          {/* Metadata Summary Chips & Query Stopwatch */}
           <StatusSummary
             meta={response.meta}
             rows={response.data}
             queryDurationMs={queryDurationMs}
-            onOpenStationModal={setActiveModalStation}
           />
 
           {/* Wind Farm Engineering Feasibility Readout */}
@@ -193,7 +180,7 @@ export function ExplorerPage() {
               <IconInfo size={28} />
               <h3 className="state-title">No Observations Recorded for this Window</h3>
               <p className="state-desc">
-                The station was closed or inactive during this specific timeframe. Spanish Antarctic bases operate exclusively during the Austral Summer Campaign (November to March). Try selecting a summer campaign preset above.
+                No observations were returned by the station for this timeframe. Try adjusting your date window.
               </p>
             </div>
           ) : (

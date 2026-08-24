@@ -1,4 +1,4 @@
-/** Structured Results Summary, Metadata Status, and Polar Winter Intelligence. */
+/** Structured Results Summary and System Traceability. */
 
 import { useMemo, useState } from "react";
 
@@ -11,14 +11,12 @@ interface StatusSummaryProps {
   meta: Meta;
   rows: Row[];
   queryDurationMs?: number | null;
-  onOpenStationModal: (slug: string) => void;
 }
 
 export function StatusSummary({
   meta,
   rows,
   queryDurationMs,
-  onOpenStationModal,
 }: StatusSummaryProps) {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
@@ -26,20 +24,6 @@ export function StatusSummary({
 
   const startDateFormatted = formatDate(meta.start_utc);
   const endDateFormatted = formatDate(meta.end_utc);
-
-  // Check if queried window spans polar winter (April to October)
-  const isWinterOverlap = useMemo(() => {
-    const start = new Date(meta.start_utc);
-    const end = new Date(meta.end_utc);
-    const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
-
-    if (diffMonths >= 3) {
-      // Any multi-month range spanning across winter
-      return true;
-    }
-    const startMonth = start.getUTCMonth() + 1; // 1-12
-    return startMonth >= 4 && startMonth <= 10;
-  }, [meta.start_utc, meta.end_utc]);
 
   const stationDetail = STATION_DETAILS[meta.station];
 
@@ -85,23 +69,6 @@ export function StatusSummary({
           </div>
         ) : null}
       </div>
-
-      {/* Polar Winter Notice Banner (when window includes winter months) */}
-      {isWinterOverlap ? (
-        <div className="polar-winter-banner" role="status">
-          <span className="polar-winter-icon">❄️</span>
-          <div className="polar-winter-text">
-            <strong>Austral Polar Winter Operational Notice:</strong> Spanish Antarctic stations (*Juan Carlos I* &amp; *Gabriel de Castilla*) operate exclusively during the Austral Summer (Nov–Mar). During the polar winter (Apr–Oct), bases are uncrewed and winterized. Gaps in data during polar winter reflect this natural operational schedule.{" "}
-            <button
-              type="button"
-              className="inline-modal-link"
-              onClick={() => onOpenStationModal(meta.station)}
-            >
-              View Official Operating Schedule &amp; Sources ↗
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {/* DST Transition Notice Banner */}
       {dstInfo.hasTransition ? (

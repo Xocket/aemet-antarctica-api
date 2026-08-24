@@ -73,7 +73,7 @@ describe("ExplorerPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads stations, auto-queries and renders map, chart, feasibility panel, and table", async () => {
+  it("loads stations, auto-queries and renders station cards, chart, feasibility panel, and table", async () => {
     vi.stubGlobal("fetch", fakeFetch());
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -87,9 +87,9 @@ describe("ExplorerPage", () => {
       </SettingsProvider>,
     );
 
-    // Map and timeline are present
-    expect(screen.getByTestId("polar-map")).toBeInTheDocument();
-    expect(screen.getByTestId("timeline-picker")).toBeInTheDocument();
+    // Station selector and date picker are present
+    expect(screen.getByTestId("station-selector")).toBeInTheDocument();
+    expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
 
     // Press Run Timeseries Query to arm the request.
     fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Meta, Row } from "../types/api";
 import { StatusSummary } from "./StatusSummary";
@@ -39,7 +39,6 @@ describe("StatusSummary", () => {
         meta={META}
         rows={ROWS}
         queryDurationMs={12}
-        onOpenStationModal={vi.fn()}
       />,
     );
 
@@ -56,7 +55,6 @@ describe("StatusSummary", () => {
       <StatusSummary
         meta={{ ...META, cache: { hit: false, fetched_at_utc: null } }}
         rows={ROWS}
-        onOpenStationModal={vi.fn()}
       />,
     );
 

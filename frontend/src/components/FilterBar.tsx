@@ -1,10 +1,10 @@
-/** Scientific Query Filter Bar with interactive timeline picker, map trigger, and fast controls. */
+/** Scientific Query Filter Bar with station cards, modern date range picker, and type chips. */
 
-import React, { useState } from "react";
+import React from "react";
 
 import type { Aggregation, Metric, QueryFilters } from "../types/api";
-import { AntarcticaMap } from "./AntarcticaMap";
-import { TimelinePicker } from "./TimelinePicker";
+import { ModernDateRangePicker } from "./ModernDateRangePicker";
+import { StationSelector } from "./StationSelector";
 import { TimezoneCombobox } from "./TimezoneCombobox";
 import { TypeChips } from "./TypeChips";
 
@@ -14,10 +14,7 @@ interface FilterBarProps {
   onChange: (next: QueryFilters) => void;
   onSubmit: () => void;
   onCancel?: () => void;
-  onOpenStationModal: (slug: string) => void;
   loading: boolean;
-  isOfflineOnly: boolean;
-  onToggleOfflineOnly: (offline: boolean) => void;
 }
 
 const AGGREGATIONS: Array<{ value: Aggregation; label: string }> = [
@@ -33,13 +30,8 @@ export function FilterBar({
   onChange,
   onSubmit,
   onCancel,
-  onOpenStationModal,
   loading,
-  isOfflineOnly,
-  onToggleOfflineOnly,
 }: FilterBarProps) {
-  const [showMap, setShowMap] = useState(true);
-
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     onSubmit();
@@ -47,37 +39,29 @@ export function FilterBar({
 
   return (
     <form className="filter-card" onSubmit={handleSubmit} data-testid="filter-bar">
-      {/* Interactive Antarctica Map */}
-      <div className="filter-map-wrapper">
-        <div className="map-toggle-row">
-          <span className="map-toggle-title">🗺️ Geographic Station Network</span>
-          <button
-            type="button"
-            className="secondary-btn btn-sm"
-            onClick={() => setShowMap((prev) => !prev)}
-          >
-            {showMap ? "Hide Polar Map" : "Show Polar Map"}
-          </button>
-        </div>
-
-        {showMap ? (
-          <AntarcticaMap
-            selectedStation={filters.station}
-            onSelectStation={(stationSlug) => onChange({ ...filters, station: stationSlug })}
-            onOpenStationModal={onOpenStationModal}
-          />
-        ) : null}
+      {/* 1. Station Selector Cards */}
+      <div className="filter-section">
+        <label className="field-label" style={{ marginBottom: 8 }}>
+          Meteorological Polar Station
+        </label>
+        <StationSelector
+          selectedStation={filters.station}
+          onSelectStation={(stationSlug) => onChange({ ...filters, station: stationSlug })}
+          disabled={loading}
+        />
       </div>
 
-      {/* Interactive Campaign Timeline & Month Range Selector */}
-      <TimelinePicker
-        start={filters.start}
-        end={filters.end}
-        onChangeRange={(start, end) => onChange({ ...filters, start, end })}
-        disabled={loading}
-      />
+      {/* 2. Modern Slide-Down Date Range Picker */}
+      <div className="filter-section">
+        <ModernDateRangePicker
+          start={filters.start}
+          end={filters.end}
+          onChange={(start, end) => onChange({ ...filters, start, end })}
+          disabled={loading}
+        />
+      </div>
 
-      {/* Controls Grid */}
+      {/* 3. Controls Grid: Timezone & Aggregation */}
       <div className="filter-grid">
         {/* Timezone (Searchable IANA Combobox) */}
         <div className="form-field">
@@ -129,19 +113,11 @@ export function FilterBar({
         </div>
       </div>
 
-      {/* Action Bar with Offline Toggle and Run/Cancel Buttons */}
+      {/* 4. Action Bar */}
       <div className="filter-actions-bar">
-        <label className="offline-mode-toggle" title="When enabled, serves instantly from local SQLite cache without calling upstream AEMET">
-          <input
-            type="checkbox"
-            checked={isOfflineOnly}
-            onChange={(e) => onToggleOfflineOnly(e.target.checked)}
-            disabled={loading}
-          />
-          <span className="offline-toggle-label">
-            ⚡ <strong>Offline / Cache-Only Mode</strong> (Instant SQLite reads &lt;5ms)
-          </span>
-        </label>
+        <div className="filter-hint-text">
+          <span>Continuous 10-minute meteorological series · Automatic multi-chunk sync</span>
+        </div>
 
         <div className="action-buttons-group">
           {loading && onCancel ? (

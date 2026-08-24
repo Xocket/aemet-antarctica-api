@@ -66,7 +66,7 @@ export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
         {/* Live UTC Clock */}
         <div className="header-utc-clock font-tabular" title="Live Coordinated Universal Time (UTC)">
           <span className="clock-pulse-dot" />
-          <span className="clock-text">{utcTimeStr}</span>
+          <span className="clock-text">LIVE {utcTimeStr}</span>
         </div>
 
         {/* Theme Switcher */}

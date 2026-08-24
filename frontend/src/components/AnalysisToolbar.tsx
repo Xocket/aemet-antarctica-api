@@ -86,31 +86,33 @@ export function AnalysisToolbar({
               href={currentStation.wikipediaEnUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="station-wiki-link"
+              className="station-action-btn"
               title={`Read ${currentStation.name} on English Wikipedia`}
             >
-              <IconWikipedia size={12} />
-              <span>Wiki</span>
-              <IconExternalLink size={10} />
+              <IconWikipedia size={13} className="btn-icon" />
+              <span>Wikipedia</span>
+              <IconExternalLink size={10} className="btn-ext-icon" />
             </a>
 
             <a
               href={currentStation.wikipediaEsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="station-wiki-flag"
+              className="station-action-btn"
               title={`Abrir ${currentStation.name} en Wikipedia (Español)`}
             >
-              <span>🇪🇸 ES</span>
+              <span className="flag-icon">🇪🇸</span>
+              <span>ES</span>
             </a>
 
             <button
               type="button"
-              className="toolbar-map-btn"
+              className="station-action-btn"
               onClick={onOpenMap}
               title="Open Geographic Polar Station Map"
             >
-              <span>🗺️ Map</span>
+              <span className="map-icon">🗺️</span>
+              <span>Map</span>
             </button>
           </div>
         </div>

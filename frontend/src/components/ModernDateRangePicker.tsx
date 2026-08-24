@@ -1,13 +1,13 @@
 /**
- * High-End Interactive Multi-Month Date Range Picker Popover.
+ * High-Fidelity Multi-Month Date Range Picker Popover.
+ * Developer-tool aesthetic (Linear / Vercel design system).
  * Features:
- * - Slide-down dual-month responsive calendar (matching modern design systems).
- * - Range selection with start/end caps and connecting hover ribbons.
- * - Sidebar with 1-click Quick Presets.
- * - Start/End time inputs (00:00 - 23:59).
- * - Total duration badge.
- * - Optional "Highlight Known Coverage" toggle to visually shade active vs sparse dates.
- * - Apply and Cancel action triggers.
+ * - Floating modal card with clean hairline border & soft shadow.
+ * - Calendar header with month range and compact Year Dropdown Selector.
+ * - Left-aligned campaign presets with generous spacing.
+ * - Modern smooth toggle switch for Austral Summer Highlights (Nov–Mar).
+ * - Contemporary styled Start / End time selectors.
+ * - Crisp dark charcoal primary action button.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +26,8 @@ interface PresetItem {
   label: string;
   getRange: () => { start: Date; end: Date; startTime: string; endTime: string };
 }
+
+const AVAILABLE_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020];
 
 const PRESETS: PresetItem[] = [
   {
@@ -69,21 +71,11 @@ const PRESETS: PresetItem[] = [
     }),
   },
   {
-    id: "summer-25-26",
-    label: "2025–2026 Summer",
-    getRange: () => ({
-      start: new Date(2025, 10, 15),
-      end: new Date(2026, 2, 31),
-      startTime: "00:00",
-      endTime: "23:59",
-    }),
-  },
-  {
-    id: "archive-20-26",
+    id: "archive-all",
     label: "2020–2026 Archive",
     getRange: () => ({
       start: new Date(2020, 0, 1),
-      end: new Date(2026, 2, 31),
+      end: new Date(2026, 1, 12),
       startTime: "00:00",
       endTime: "23:59",
     }),
@@ -92,26 +84,45 @@ const PRESETS: PresetItem[] = [
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-function parseIso(iso: string): { date: Date; time: string } {
-  try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) {
-      const now = new Date();
-      return { date: now, time: "00:00" };
-    }
-    const year = d.getUTCFullYear();
-    const month = d.getUTCMonth();
-    const day = d.getUTCDate();
-    const hours = String(d.getUTCHours()).padStart(2, "0");
-    const minutes = String(d.getUTCMinutes()).padStart(2, "0");
-    return {
-      date: new Date(year, month, day),
-      time: `${hours}:${minutes}`,
-    };
-  } catch {
+function parseIso(isoStr: string): { date: Date; time: string } {
+  if (!isoStr) {
     const now = new Date();
     return { date: now, time: "00:00" };
   }
+  const [datePart, timePart] = isoStr.split("T");
+  const [y, m, d] = (datePart || "").split("-").map(Number);
+  const date = new Date(y || 2026, (m || 1) - 1, d || 1);
+  const time = (timePart || "00:00:00").slice(0, 5);
+  return { date, time };
+}
+
+function formatIso(date: Date, timeStr: string): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const t = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+  return `${y}-${m}-${d}T${t}`;
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function isBetweenDays(target: Date, start: Date, end: Date): boolean {
+  const t = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+  const e = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+  return t >= s && t <= e;
+}
+
+function isBeforeDay(a: Date, b: Date): boolean {
+  const tA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+  const tB = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+  return tA < tB;
 }
 
 function formatDateDisplay(d: Date, time: string): string {
@@ -119,34 +130,6 @@ function formatDateDisplay(d: Date, time: string): string {
   const month = d.toLocaleString("en-GB", { month: "short" });
   const year = d.getFullYear();
   return `${day} ${month} ${year}, ${time}`;
-}
-
-function formatIso(d: Date, time: string): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}T${time}:00`;
-}
-
-function isSameDay(d1: Date, d2: Date): boolean {
-  return (
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate()
-  );
-}
-
-function isBeforeDay(d1: Date, d2: Date): boolean {
-  const t1 = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate()).getTime();
-  const t2 = new Date(d2.getFullYear(), d2.getMonth(), d2.getDate()).getTime();
-  return t1 < t2;
-}
-
-function isBetweenDays(target: Date, start: Date, end: Date): boolean {
-  const t = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
-  const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-  const e = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
-  return t > s && t < e;
 }
 
 export function ModernDateRangePicker({
@@ -212,6 +195,10 @@ export function ModernDateRangePicker({
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
   };
 
+  const handleChangeYear = (newYear: number) => {
+    setViewMonth((prev) => new Date(newYear, prev.getMonth(), 1));
+  };
+
   const handleDayClick = (clickedDate: Date) => {
     if (!tempEnd) {
       // Second click: completing the range
@@ -248,30 +235,25 @@ export function ModernDateRangePicker({
 
   // Selected range duration calculation
   const totalDays = useMemo(() => {
-    if (!tempStart) return 0;
-    const e = tempEnd ?? tempStart;
-    const diffMs = Math.abs(e.getTime() - tempStart.getTime());
-    return Math.round(diffMs / (1000 * 3600 * 24)) + 1;
+    if (!tempStart) return 1;
+    const effectiveEnd = tempEnd ?? tempStart;
+    const diffMs = Math.abs(effectiveEnd.getTime() - tempStart.getTime());
+    return Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
   }, [tempStart, tempEnd]);
 
-  // Renders a single calendar month table
-  const renderCalendarMonth = (monthDate: Date) => {
-    const year = monthDate.getFullYear();
-    const month = monthDate.getMonth();
-    const monthName = monthDate.toLocaleString("en-GB", { month: "long", year: "numeric" });
+  // Helper to generate a single month grid
+  const renderCalendarMonth = (baseDate: Date) => {
+    const year = baseDate.getFullYear();
+    const month = baseDate.getMonth();
+    const monthName = baseDate.toLocaleString("en-GB", { month: "long" });
 
-    // Days in month
     const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7; // Monday = 0
     const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
     const prevMonthDays = new Date(year, month, 0).getDate();
 
-    const days: Array<{
-      date: Date;
-      isCurrentMonth: boolean;
-      dayNum: number;
-    }> = [];
+    const days: Array<{ date: Date; isCurrentMonth: boolean; dayNum: number }> = [];
 
-    // Preceding month filler days
+    // Trailing days from previous month
     for (let i = firstDayIndex - 1; i >= 0; i--) {
       days.push({
         date: new Date(year, month - 1, prevMonthDays - i),
@@ -280,22 +262,22 @@ export function ModernDateRangePicker({
       });
     }
 
-    // Current month days
-    for (let d = 1; d <= totalDaysInMonth; d++) {
+    // Days of the current month
+    for (let i = 1; i <= totalDaysInMonth; i++) {
       days.push({
-        date: new Date(year, month, d),
+        date: new Date(year, month, i),
         isCurrentMonth: true,
-        dayNum: d,
+        dayNum: i,
       });
     }
 
-    // Trailing month filler days to complete 6 rows (42 cells)
-    const remaining = 42 - days.length;
-    for (let d = 1; d <= remaining; d++) {
+    // Next month filling days up to complete weeks (multiple of 7)
+    const remaining = (7 - (days.length % 7)) % 7;
+    for (let i = 1; i <= remaining; i++) {
       days.push({
-        date: new Date(year, month + 1, d),
+        date: new Date(year, month + 1, i),
         isCurrentMonth: false,
-        dayNum: d,
+        dayNum: i,
       });
     }
 
@@ -343,7 +325,7 @@ export function ModernDateRangePicker({
                 onMouseEnter={() => !tempEnd && setHoverDate(item.date)}
                 disabled={disabled}
               >
-                <span className="day-number">{item.dayNum}</span>
+                <span className="day-number font-tabular">{item.dayNum}</span>
                 {highlightCoverage && isSummerSeason && item.isCurrentMonth ? (
                   <span className="data-dot" title="Active Campaign Telemetry" />
                 ) : null}
@@ -354,6 +336,8 @@ export function ModernDateRangePicker({
       </div>
     );
   };
+
+  const monthRangeStr = `${viewMonth.toLocaleString("en-GB", { month: "long" })} – ${nextMonth.toLocaleString("en-GB", { month: "long" })}`;
 
   return (
     <div className="modern-datepicker-wrapper" ref={containerRef} data-testid="modern-date-range-picker">
@@ -368,9 +352,9 @@ export function ModernDateRangePicker({
         aria-label="Select Date and Time Range"
       >
         <div className="trigger-icon-group">
-          <IconCalendar size={18} className="calendar-icon" />
+          <IconCalendar size={16} className="calendar-icon" />
           <div className="trigger-text-group">
-            <span className="trigger-label">TIME WINDOW RANGE</span>
+            <span className="trigger-label">OBSERVATION WINDOW</span>
             <span className="trigger-value font-tabular">
               {formatDateDisplay(parsedStart.date, parsedStart.time)} — {formatDateDisplay(parsedEnd.date, parsedEnd.time)}
             </span>
@@ -378,7 +362,7 @@ export function ModernDateRangePicker({
         </div>
 
         <div className="trigger-badge-group">
-          <span className="trigger-span-tag">{totalDays} days selected</span>
+          <span className="trigger-span-tag font-tabular">{totalDays} days selected</span>
           <span className="trigger-chevron">{isOpen ? "▲" : "▼"}</span>
         </div>
       </div>
@@ -402,23 +386,11 @@ export function ModernDateRangePicker({
                   </button>
                 ))}
               </div>
-
-              {/* Data Coverage Legend / Checkbox */}
-              <div className="sidebar-coverage-toggle">
-                <label className="coverage-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={highlightCoverage}
-                    onChange={(e) => setHighlightCoverage(e.target.checked)}
-                  />
-                  <span>Highlight Summer Campaigns (Nov–Mar)</span>
-                </label>
-              </div>
             </aside>
 
             {/* Right Main Panel: Calendars & Time Controls */}
             <div className="popover-calendar-section">
-              {/* Calendar Navigation Bar */}
+              {/* Calendar Navigation Bar with Month Range & Compact Year Dropdown */}
               <div className="calendar-nav-bar">
                 <button
                   type="button"
@@ -427,14 +399,26 @@ export function ModernDateRangePicker({
                   title="Previous Month"
                   aria-label="Previous Month"
                 >
-                  <IconChevronLeft size={16} />
+                  <IconChevronLeft size={15} />
                 </button>
 
                 <div className="nav-display-range">
-                  <span>
-                    {viewMonth.toLocaleString("en-GB", { month: "short", year: "numeric" })} —{" "}
-                    {nextMonth.toLocaleString("en-GB", { month: "short", year: "numeric" })}
-                  </span>
+                  <span className="nav-months-text">{monthRangeStr}</span>
+                  <div className="nav-year-select-wrap">
+                    <select
+                      className="nav-year-select font-tabular"
+                      value={viewMonth.getFullYear()}
+                      onChange={(e) => handleChangeYear(Number(e.target.value))}
+                      aria-label="Select Year"
+                    >
+                      {AVAILABLE_YEARS.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="nav-year-chevron">⌄</span>
+                  </div>
                 </div>
 
                 <button
@@ -444,7 +428,7 @@ export function ModernDateRangePicker({
                   title="Next Month"
                   aria-label="Next Month"
                 >
-                  <IconChevronRight size={16} />
+                  <IconChevronRight size={15} />
                 </button>
               </div>
 
@@ -454,55 +438,70 @@ export function ModernDateRangePicker({
                 {renderCalendarMonth(nextMonth)}
               </div>
 
-              {/* Bottom Time & Action Controls */}
+              {/* Bottom Controls: Smooth Toggle Switch, Time Pickers & Actions */}
               <div className="popover-footer-bar">
-                <div className="time-controls-group">
-                  <div className="time-field">
-                    <IconClock size={14} className="time-icon" />
-                    <label htmlFor="popover-start-time">Start:</label>
-                    <input
-                      id="popover-start-time"
-                      type="time"
-                      className="time-input font-tabular"
-                      value={tempStartTime}
-                      onChange={(e) => setTempStartTime(e.target.value)}
-                    />
-                  </div>
-
-                  <span className="time-separator">→</span>
-
-                  <div className="time-field">
-                    <IconClock size={14} className="time-icon" />
-                    <label htmlFor="popover-end-time">End:</label>
-                    <input
-                      id="popover-end-time"
-                      type="time"
-                      className="time-input font-tabular"
-                      value={tempEndTime}
-                      onChange={(e) => setTempEndTime(e.target.value)}
-                    />
-                  </div>
-
-                  <span className="selection-summary-text">
-                    Total Span: <strong>{totalDays} days</strong>
-                  </span>
+                {/* Modern Smooth Toggle Switch */}
+                <div className="footer-switch-wrap">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={highlightCoverage}
+                    className={`modern-toggle-switch ${highlightCoverage ? "checked" : ""}`}
+                    onClick={() => setHighlightCoverage((prev) => !prev)}
+                    id="coverage-switch"
+                  >
+                    <span className="toggle-switch-thumb" />
+                  </button>
+                  <label htmlFor="coverage-switch" className="switch-text-label">
+                    Campaign Highlights: Summer (Nov–Mar)
+                  </label>
                 </div>
 
-                <div className="popover-actions-group">
-                  <button
-                    type="button"
-                    className="secondary-btn btn-sm"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="primary-btn btn-sm"
-                    onClick={handleApply}
-                  >
-                    Apply Window
-                  </button>
+                <div className="footer-right-controls">
+                  <div className="time-controls-group">
+                    <div className="time-field font-tabular">
+                      <IconClock size={13} className="time-icon" />
+                      <label htmlFor="popover-start-time">Start:</label>
+                      <input
+                        id="popover-start-time"
+                        type="time"
+                        className="time-input font-tabular"
+                        value={tempStartTime}
+                        onChange={(e) => setTempStartTime(e.target.value)}
+                      />
+                    </div>
+
+                    <span className="time-separator">→</span>
+
+                    <div className="time-field font-tabular">
+                      <IconClock size={13} className="time-icon" />
+                      <label htmlFor="popover-end-time">End:</label>
+                      <input
+                        id="popover-end-time"
+                        type="time"
+                        className="time-input font-tabular"
+                        value={tempEndTime}
+                        onChange={(e) => setTempEndTime(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="popover-actions-group">
+                    <button
+                      type="button"
+                      className="secondary-btn btn-sm"
+                      onClick={() => setIsOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-btn btn-sm"
+                      onClick={handleApply}
+                    >
+                      Apply Window
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

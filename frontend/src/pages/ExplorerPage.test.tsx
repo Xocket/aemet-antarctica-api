@@ -91,8 +91,8 @@ describe("ExplorerPage", () => {
     expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
     expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
 
-    // Press Run Timeseries Query to arm the request.
-    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
+    // Press Fetch Data to arm the request.
+    fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId("status-summary")).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe("ExplorerPage", () => {
       </SettingsProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/Invalid time zone/i);

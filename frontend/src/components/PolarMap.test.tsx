@@ -75,12 +75,12 @@ describe("PolarMap & Coordinate Verification", () => {
     );
 
     expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
-    expect(screen.getByText(/South Shetland Islands Geographic Network/i)).toBeInTheDocument();
-    expect(screen.getByText(/GSHHG 10m · Polar Stereographic/i)).toBeInTheDocument();
+    expect(screen.getByText(/Antarctic Stations/i)).toBeInTheDocument();
+    expect(screen.getByText(/Click on a station or island to instantly select it/i)).toBeInTheDocument();
 
-    // Click Gabriel de Castilla station card
-    const gdcCard = screen.getByText(/Base Antártica Española Gabriel de Castilla/i);
-    fireEvent.click(gdcCard);
+    // Click Gabriel de Castilla station pin
+    const gdcPin = screen.getByRole("button", { name: /Gabriel de Castilla/i });
+    fireEvent.click(gdcPin);
 
     expect(handleSelect).toHaveBeenCalledWith("gabriel_de_castilla");
   });

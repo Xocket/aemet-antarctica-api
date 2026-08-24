@@ -20,7 +20,7 @@ const INITIAL_FILTERS: QueryFilters = {
 };
 
 describe("FilterBar", () => {
-  it("renders station cards, date range picker, and submit button", () => {
+  it("renders station cards and submit button", () => {
     render(
       <SettingsProvider>
         <FilterBar
@@ -33,9 +33,8 @@ describe("FilterBar", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
-    expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Run Timeseries Query/i })).toBeInTheDocument();
+    expect(screen.getByTestId("station-selector-cards")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Fetch Data/i })).toBeInTheDocument();
   });
 
   it("calls onChange when a station card is selected", () => {
@@ -52,7 +51,7 @@ describe("FilterBar", () => {
       </SettingsProvider>,
     );
 
-    const gdcCard = screen.getByText(/Base Antártica Española Gabriel de Castilla/i);
+    const gdcCard = screen.getByText(/Gabriel de Castilla/i);
     fireEvent.click(gdcCard);
 
     expect(handleChange).toHaveBeenCalledWith(
@@ -74,8 +73,9 @@ describe("FilterBar", () => {
       </SettingsProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
 });
+
 

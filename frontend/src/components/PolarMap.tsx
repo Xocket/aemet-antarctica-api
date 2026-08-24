@@ -1,15 +1,15 @@
 /**
- * Custom Scientific Meteorological Station Map Component.
- * Uses real preprocessed GSHHG shoreline geometry for South Shetland Islands
- * and D3 Polar Stereographic Projection (EPSG:3031-aligned).
+ * Interactive High-Resolution Polar Stereographic Geographic Map
+ * with natural GSHHG coastline curves, hover expansion, zoom controls, and instant 0ms selection.
  */
 
 import * as d3 from "d3-geo";
 import type { ExtendedFeatureCollection } from "d3-geo";
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import southShetlandData from "../data/south-shetland-islands.json";
 import { POLAR_STATIONS } from "../types/stations";
+import { IconMaximize, IconMinus, IconPlus } from "./Icons";
 
 interface PolarMapProps {
   selectedStation: string;
@@ -17,40 +17,44 @@ interface PolarMapProps {
   disabled?: boolean;
 }
 
-const MAP_WIDTH = 640;
-const MAP_HEIGHT = 260;
+const BASE_WIDTH = 700;
+const BASE_HEIGHT = 220;
 
-export function PolarMap({
+export const PolarMap = React.memo(function PolarMap({
   selectedStation,
   onSelectStation,
   disabled,
 }: PolarMapProps) {
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [hoveredStation, setHoveredStation] = useState<string | null>(null);
-  const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   const geojson = southShetlandData as unknown as ExtendedFeatureCollection;
 
-  // D3 Polar Stereographic Projection tailored for South Shetland Islands (~63° S, ~60.5° W)
+  // D3 Polar Stereographic Projection with dynamic zoom scaling
   const { projection, pathGenerator, graticulePath } = useMemo(() => {
     const proj = d3
       .geoStereographic()
       .rotate([60.5, 0, 0])
       .fitExtent(
         [
-          [30, 25],
-          [MAP_WIDTH - 30, MAP_HEIGHT - 25],
+          [35 / zoomLevel, 20 / zoomLevel],
+          [BASE_WIDTH - 35 / zoomLevel, BASE_HEIGHT - 20 / zoomLevel],
         ],
         geojson,
       );
 
+    if (zoomLevel !== 1) {
+      proj.scale(proj.scale() * zoomLevel);
+    }
+
     const path = d3.geoPath().projection(proj);
-    const graticule = d3.geoGraticule().step([1.0, 0.5]);
+    const graticule = d3.geoGraticule().step([0.5, 0.25]);
     const gratPath = path(graticule());
 
     return { projection: proj, pathGenerator: path, graticulePath: gratPath };
-  }, [geojson]);
+  }, [geojson, zoomLevel]);
 
-  // Project authoritative coordinates through the same D3 projection
+  // Project authoritative coordinates through the projection
   const stationsProjected = useMemo(() => {
     return Object.values(POLAR_STATIONS).map((st) => {
       const coords: [number, number] = [st.longitude, st.latitude];
@@ -63,196 +67,164 @@ export function PolarMap({
     });
   }, [projection]);
 
+  const handleZoomIn = () => setZoomLevel((z) => Math.min(z + 0.25, 2.5));
+  const handleZoomOut = () => setZoomLevel((z) => Math.max(z - 0.25, 0.75));
+  const handleResetZoom = () => setZoomLevel(1);
+
   return (
-    <div
-      className={`polar-map-container ${isMinimized ? "minimized" : ""}`}
-      data-testid="polar-geographic-map"
-      onMouseLeave={() => setHoveredStation(null)}
-    >
-      {/* Header Bar */}
-      <div className="polar-map-bar">
-        <div className="map-title-row">
-          <span className="radar-status-dot" />
-          <span className="map-title-text">South Shetland Islands Geographic Network</span>
-          <span className="map-proj-badge">GSHHG 10m · Polar Stereographic</span>
+    <div className="antarctic-map-card interactive-hover-expand" data-testid="polar-geographic-map">
+      {/* Top Header Row with Zoom Controls */}
+      <div className="map-card-header">
+        <div className="map-heading-group">
+          <h2 className="map-heading-title">Antarctic Stations</h2>
+          <p className="map-heading-subtitle">Click on a station or island to instantly select it.</p>
         </div>
 
-        <div className="map-bar-actions">
+        <div className="map-zoom-toolbar">
           <button
             type="button"
-            className="map-toggle-collapse-btn"
-            onClick={() => setIsMinimized((prev) => !prev)}
-            title={isMinimized ? "Expand Map View" : "Minimize Map View"}
+            className="map-tool-btn"
+            onClick={handleResetZoom}
+            title="Reset Zoom"
+            aria-label="Reset Zoom"
           >
-            {isMinimized ? "▸ Expand Map" : "▾ Collapse Map"}
+            <IconMaximize size={13} />
+          </button>
+          <button
+            type="button"
+            className="map-tool-btn"
+            onClick={handleZoomOut}
+            title="Zoom Out"
+            aria-label="Zoom Out"
+            disabled={zoomLevel <= 0.75}
+          >
+            <IconMinus size={13} />
+          </button>
+          <button
+            type="button"
+            className="map-tool-btn"
+            onClick={handleZoomIn}
+            title="Zoom In"
+            aria-label="Zoom In"
+            disabled={zoomLevel >= 2.5}
+          >
+            <IconPlus size={13} />
           </button>
         </div>
       </div>
 
-      {!isMinimized ? (
-        <div className="polar-map-svg-wrap">
-          <svg
-            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-            className="polar-geographic-svg"
-            preserveAspectRatio="xMidYMid meet"
-            aria-label="Geographic map of the South Shetland Islands with Spanish Antarctic meteorological stations"
-          >
-            <defs>
-              {/* Radial glow filter for active station */}
-              <filter id="stationGlow" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
+      {/* SVG Canvas with GSHHG Shorelines */}
+      <div className="map-canvas-container">
+        <svg
+          viewBox={`0 0 ${BASE_WIDTH} ${BASE_HEIGHT}`}
+          className="antarctic-svg"
+          preserveAspectRatio="xMidYMid meet"
+          aria-label="Geographic map of Spanish Antarctic meteorological stations"
+        >
+          <defs>
+            <filter id="radarPinGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
 
-            {/* 1. Ocean Background Canvas */}
-            <rect width={MAP_WIDTH} height={MAP_HEIGHT} className="ocean-bg" />
+          {/* 1. Ocean Canvas */}
+          <rect width={BASE_WIDTH} height={BASE_HEIGHT} className="map-ocean-canvas" />
 
-            {/* 2. Graticule Lines (Parallels & Meridians) */}
-            {graticulePath ? (
-              <path d={graticulePath} className="graticule-grid-line" />
-            ) : null}
+          {/* 2. Graticule Lines (Parallels & Meridians) */}
+          {graticulePath ? (
+            <path d={graticulePath} className="map-graticule-line" />
+          ) : null}
 
-            {/* Geographic Coordinates Annotations */}
-            <text x="35" y="45" className="grid-label">62°30′ S</text>
-            <text x="35" y="150" className="grid-label">63°00′ S</text>
-            <text x="35" y="240" className="grid-label">63°30′ S</text>
+          {/* Watermark Geographic Labels */}
+          <text x="80" y="60" className="sea-watermark-label">
+            Drake Passage
+          </text>
+          <text x="540" y="160" className="sea-watermark-label">
+            Bransfield Strait
+          </text>
 
-            <text x="180" y="250" className="grid-label">62° W</text>
-            <text x="320" y="250" className="grid-label">60°30′ W</text>
-            <text x="460" y="250" className="grid-label">59° W</text>
+          {/* 3. Real GSHHG Island Shoreline Polygons */}
+          <g className="island-landmasses-group">
+            {geojson.features.map((feature, idx) => {
+              const pathData = pathGenerator(feature);
+              if (!pathData) return null;
+              const islandName = (feature.properties as { name?: string })?.name || "Island";
+              const isLivingston = islandName.includes("Livingston");
+              const isDeception = islandName.includes("Deception");
 
-            {/* Strait Label */}
-            <text x="320" y="200" textAnchor="middle" className="strait-label">
-              BRANSFIELD STRAIT
-            </text>
-
-            {/* 3. Real GSHHG Island Shoreline Polygons */}
-            <g className="islands-group">
-              {geojson.features.map((feature, idx) => {
-                const pathData = pathGenerator(feature);
-                if (!pathData) return null;
-                const islandName = (feature.properties as { name?: string })?.name || "Island";
-
-                return (
-                  <path
-                    key={`island-${idx}-${islandName}`}
-                    d={pathData}
-                    className="island-polygon"
-                  >
-                    <title>{islandName}</title>
-                  </path>
-                );
-              })}
-            </g>
-
-            {/* 4. Station Markers and Interactive Pins */}
-            {stationsProjected.map((st) => {
-              const isSelected = selectedStation === st.slug;
-              const isHovered = hoveredStation === st.slug;
-              const isJci = st.slug === "juan_carlos_i";
+              const handleClickIsland = () => {
+                if (disabled) return;
+                if (isLivingston) onSelectStation("juan_carlos_i");
+                if (isDeception) onSelectStation("gabriel_de_castilla");
+              };
 
               return (
-                <g
-                  key={st.id}
-                  className={`station-geo-marker ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
-                  transform={`translate(${st.x}, ${st.y})`}
-                  onClick={() => !disabled && onSelectStation(st.slug)}
-                  onMouseEnter={() => setHoveredStation(st.slug)}
-                  onMouseLeave={() => setHoveredStation(null)}
-                  cursor={disabled ? "default" : "pointer"}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${st.name} (${st.island})`}
+                <path
+                  key={`island-${idx}-${islandName}`}
+                  d={pathData}
+                  className={`island-contour ${isLivingston ? "island-liv" : ""} ${isDeception ? "island-dec" : ""}`}
+                  onClick={handleClickIsland}
+                  style={{ cursor: isLivingston || isDeception ? "pointer" : "default" }}
                 >
-                  {/* Selected Outer Pulse Ring */}
-                  {isSelected ? (
-                    <>
-                      <circle
-                        r="14"
-                        className="marker-radar-ring"
-                        stroke={isJci ? "#38bdf8" : "#f97316"}
-                      />
-                      <circle
-                        r="8"
-                        className="marker-halo"
-                        fill={isJci ? "rgba(56, 189, 248, 0.25)" : "rgba(249, 115, 22, 0.25)"}
-                      />
-                    </>
-                  ) : null}
-
-                  {/* Core Marker Pin */}
-                  <circle
-                    r="5"
-                    className="marker-core"
-                    fill={isJci ? "#38bdf8" : "#f97316"}
-                    filter={isSelected ? "url(#stationGlow)" : undefined}
-                  />
-                  <circle r="2" fill="#ffffff" />
-
-                  {/* Station Label */}
-                  <text
-                    x={isJci ? 12 : -12}
-                    y={isJci ? 4 : -4}
-                    textAnchor={isJci ? "start" : "end"}
-                    className={`station-map-label ${isJci ? "jci-text" : "gdc-text"}`}
-                  >
-                    {st.shortName} ({st.wmoId})
-                  </text>
-                </g>
+                  <title>{islandName}</title>
+                </path>
               );
             })}
-          </svg>
-        </div>
-      ) : null}
+          </g>
 
-      {/* Interactive Bottom Station Cards Selector */}
-      <div className="map-station-footer">
-        {stationsProjected.map((st) => {
-          const isSelected = selectedStation === st.slug;
-          const isJci = st.slug === "juan_carlos_i";
+          {/* 4. Station Markers and Interactive Radar Pins */}
+          {stationsProjected.map((st) => {
+            const isSelected = selectedStation === st.slug;
+            const isHovered = hoveredStation === st.slug;
+            const isJci = st.slug === "juan_carlos_i";
+            const pinColor = isJci ? "#0284c7" : "#f97316";
 
-          return (
-            <div
-              key={st.id}
-              role="button"
-              tabIndex={0}
-              className={`station-quick-card ${isSelected ? "selected" : ""}`}
-              onClick={() => !disabled && onSelectStation(st.slug)}
-              onKeyDown={(e) => e.key === "Enter" && !disabled && onSelectStation(st.slug)}
-            >
-              <div className="quick-card-left">
-                <span className={`quick-dot ${isJci ? "jci-dot" : "gdc-dot"}`} />
-                <div className="quick-info">
-                  <div className="quick-title-row">
-                    <strong className="quick-name">{st.name}</strong>
-                    <span className="quick-wmo font-tabular">WMO {st.wmoId}</span>
-                  </div>
-                  <div className="quick-meta font-tabular">
-                    <span>{st.island}</span> · <span>{st.coordinatesDisplay}</span> · <span>{st.elevation} m</span>
-                  </div>
-                </div>
-              </div>
+            return (
+              <g
+                key={st.id}
+                className={`station-map-pin ${isSelected ? "selected" : ""} ${isHovered ? "hovered" : ""}`}
+                transform={`translate(${st.x}, ${st.y})`}
+                onClick={() => !disabled && onSelectStation(st.slug)}
+                onMouseEnter={() => setHoveredStation(st.slug)}
+                onMouseLeave={() => setHoveredStation(null)}
+                cursor={disabled ? "default" : "pointer"}
+                role="button"
+                tabIndex={0}
+                aria-label={`${st.name} (${st.island})`}
+              >
+                {/* Outer Radar Glow Ring */}
+                {isSelected ? (
+                  <>
+                    <circle
+                      r="16"
+                      className="radar-ping-ring"
+                      stroke={pinColor}
+                    />
+                    <circle
+                      r="8"
+                      className="radar-halo-core"
+                      fill={isJci ? "rgba(2, 132, 199, 0.25)" : "rgba(249, 115, 22, 0.25)"}
+                    />
+                  </>
+                ) : null}
 
-              <div className="quick-actions" onClick={(e) => e.stopPropagation()}>
-                <a
-                  href={st.wikipediaEsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="quick-wiki-link"
-                  title={`Abrir ${st.name} en Wikipedia en Español`}
-                >
-                  <span>🇪🇸 Wikipedia</span>
-                  <span className="arrow">↗</span>
-                </a>
-              </div>
-            </div>
-          );
-        })}
+                {/* Core Marker Dot */}
+                <circle
+                  r="6"
+                  className="pin-core-circle"
+                  fill={pinColor}
+                  filter={isSelected ? "url(#radarPinGlow)" : undefined}
+                />
+                <circle r="2.5" fill="#ffffff" />
+              </g>
+            );
+          })}
+        </svg>
       </div>
     </div>
   );
-}
+});

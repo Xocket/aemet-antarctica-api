@@ -1,4 +1,4 @@
-/** GitHub-style Split Download Button (CSV / JSON options with label updates). */
+/** GitHub-style Split Download Button with direct CSV and JSON file downloads. */
 
 import { useEffect, useRef, useState } from "react";
 
@@ -15,6 +15,7 @@ interface DownloadSplitButtonProps {
 export function DownloadSplitButton({ filters, disabled }: DownloadSplitButtonProps) {
   const [format, setFormat] = useState<DownloadFormat>("csv");
   const [isOpen, setIsOpen] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Click outside to close dropdown
@@ -28,7 +29,31 @@ export function DownloadSplitButton({ filters, disabled }: DownloadSplitButtonPr
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const downloadUrl = observationsPath(filters, format);
+  const handleDownload = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (disabled || isDownloading) return;
+
+    try {
+      setIsDownloading(true);
+      const url = observationsPath(filters, format);
+      const filename = `aemet_antarctica_${filters.station}_${format}.${format}`;
+
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error("Direct download error:", err);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const handleSelectFormat = (nextFormat: DownloadFormat) => {
     setFormat(nextFormat);
@@ -38,17 +63,16 @@ export function DownloadSplitButton({ filters, disabled }: DownloadSplitButtonPr
   return (
     <div className="split-button-container" ref={containerRef}>
       {/* Primary Action Button */}
-      <a
-        href={disabled ? undefined : downloadUrl}
-        download={format === "csv" ? "aemet_antarctica_observations.csv" : undefined}
-        target={format === "json" ? "_blank" : undefined}
-        rel="noopener noreferrer"
+      <button
+        type="button"
+        onClick={handleDownload}
+        disabled={disabled || isDownloading}
         className={`split-btn-main ${disabled ? "disabled" : ""}`}
         aria-label={`Download dataset as ${format.toUpperCase()}`}
       >
         <IconDownload size={14} className="split-btn-icon" />
-        <span>Download {format.toUpperCase()}</span>
-      </a>
+        <span>{isDownloading ? "Downloading…" : `Download ${format.toUpperCase()}`}</span>
+      </button>
 
       {/* Chevron Trigger */}
       <button
@@ -62,33 +86,33 @@ export function DownloadSplitButton({ filters, disabled }: DownloadSplitButtonPr
         <IconChevronDown size={14} />
       </button>
 
-      {/* Format Selector Dropdown Menu */}
+      {/* Dropdown Menu */}
       {isOpen ? (
         <div className="split-dropdown-menu" role="menu">
           <button
             type="button"
-            className={`split-menu-item ${format === "csv" ? "selected" : ""}`}
+            className={`split-dropdown-item ${format === "csv" ? "active" : ""}`}
             onClick={() => handleSelectFormat("csv")}
             role="menuitem"
           >
-            <div className="split-menu-text">
-              <span className="split-menu-title">CSV Spreadsheet (.csv)</span>
-              <span className="split-menu-desc">Standard table format for Excel &amp; pandas</span>
+            <div className="item-text">
+              <span className="item-title">CSV</span>
+              <span className="item-desc">Tabular raw / aggregated values</span>
             </div>
-            {format === "csv" ? <IconCheck size={14} className="split-menu-check" /> : null}
+            {format === "csv" ? <IconCheck size={14} className="item-check" /> : null}
           </button>
 
           <button
             type="button"
-            className={`split-menu-item ${format === "json" ? "selected" : ""}`}
+            className={`split-dropdown-item ${format === "json" ? "active" : ""}`}
             onClick={() => handleSelectFormat("json")}
             role="menuitem"
           >
-            <div className="split-menu-text">
-              <span className="split-menu-title">JSON Envelope (.json)</span>
-              <span className="split-menu-desc">Complete metadata envelope &amp; raw objects</span>
+            <div className="item-text">
+              <span className="item-title">JSON</span>
+              <span className="item-desc">Direct structured JSON format</span>
             </div>
-            {format === "json" ? <IconCheck size={14} className="split-menu-check" /> : null}
+            {format === "json" ? <IconCheck size={14} className="item-check" /> : null}
           </button>
         </div>
       ) : null}

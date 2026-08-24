@@ -15,6 +15,7 @@ export interface PolarStationModel {
   operator: string;
   geology: string;
   wikipediaEsUrl: string;
+  wikipediaEnUrl: string;
   aemetOpenDataUrl: string;
 }
 
@@ -34,6 +35,7 @@ export const POLAR_STATIONS: Record<string, PolarStationModel> = {
     operator: "CSIC (UTM) & AEMET",
     geology: "Península Hurd glaciated coastline, Johnsons Glacier moraines.",
     wikipediaEsUrl: "https://es.wikipedia.org/wiki/Base_Ant%C3%A1rtica_Juan_Carlos_I",
+    wikipediaEnUrl: "https://en.wikipedia.org/wiki/Juan_Carlos_I_Base",
     aemetOpenDataUrl: "https://opendata.aemet.es/dist/index.html?#/antartida/antartida_datos",
   },
   gabriel_de_castilla: {
@@ -51,6 +53,7 @@ export const POLAR_STATIONS: Record<string, PolarStationModel> = {
     operator: "Ejército de Tierra & AEMET",
     geology: "Active volcanic caldera (Port Foster). Geothermal anomalies & pyroclastic ash.",
     wikipediaEsUrl: "https://es.wikipedia.org/wiki/Base_Ant%C3%A1rtica_Gabriel_de_Castilla",
+    wikipediaEnUrl: "https://en.wikipedia.org/wiki/Gabriel_de_Castilla_Base",
     aemetOpenDataUrl: "https://opendata.aemet.es/dist/index.html?#/antartida/antartida_datos",
   },
 };

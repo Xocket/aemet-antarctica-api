@@ -75,8 +75,7 @@ describe("AnalysisToolbar", () => {
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it("calls onOpenMap when Map button is clicked", () => {
-    const handleOpenMap = vi.fn();
+  it("renders Wikipedia, ES, and Maps links for both stations", () => {
     render(
       <SettingsProvider>
         <AnalysisToolbar
@@ -84,12 +83,17 @@ describe("AnalysisToolbar", () => {
           onChange={vi.fn()}
           onSubmit={vi.fn()}
           loading={false}
-          onOpenMap={handleOpenMap}
         />
       </SettingsProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Map/i }));
-    expect(handleOpenMap).toHaveBeenCalledTimes(1);
+    const wikiLinks = screen.getAllByRole("link", { name: /Wikipedia/i });
+    expect(wikiLinks.length).toBeGreaterThanOrEqual(2);
+
+    const esLinks = screen.getAllByRole("link", { name: /ES/i });
+    expect(esLinks.length).toBeGreaterThanOrEqual(2);
+
+    const mapsLinks = screen.getAllByRole("link", { name: /Maps/i });
+    expect(mapsLinks.length).toBeGreaterThanOrEqual(2);
   });
 });

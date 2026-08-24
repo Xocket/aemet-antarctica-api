@@ -1,13 +1,15 @@
 /**
  * Unified Analysis Control Bar.
- * Unifies Station, Time Range, Timezone, Channel Selection, and Primary Fetch Action.
+ * Features dual dedicated station modules with integrated Wikipedia (EN/ES)
+ * and Google Maps, alongside observation window, timezone selector,
+ * telemetry channels, and primary fetch action.
  */
 
 import React from "react";
 
 import type { Metric, QueryFilters } from "../types/api";
 import { POLAR_STATIONS } from "../types/stations";
-import { IconExternalLink, IconGauge, IconSearch, IconThermometer, IconWikipedia, IconWind } from "./Icons";
+import { IconGauge, IconThermometer, IconWikipedia, IconWind } from "./Icons";
 import { ModernDateRangePicker } from "./ModernDateRangePicker";
 import { TimezoneCombobox } from "./TimezoneCombobox";
 
@@ -17,7 +19,7 @@ interface AnalysisToolbarProps {
   onSubmit: () => void;
   onCancel?: () => void;
   loading: boolean;
-  onOpenMap: () => void;
+  onOpenMap?: () => void;
 }
 
 export function AnalysisToolbar({
@@ -26,10 +28,7 @@ export function AnalysisToolbar({
   onSubmit,
   onCancel,
   loading,
-  onOpenMap,
 }: AnalysisToolbarProps) {
-  const currentStation = POLAR_STATIONS[filters.station] || POLAR_STATIONS.juan_carlos_i;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit();
@@ -53,72 +52,75 @@ export function AnalysisToolbar({
 
   return (
     <form className="analysis-toolbar-form" onSubmit={handleSubmit} data-testid="analysis-toolbar">
-      {/* 1. Station Control */}
-      <div className="toolbar-segment toolbar-station-segment">
-        <label className="toolbar-label">METEOROLOGICAL STATION</label>
-        <div className="station-selector-row">
-          <div className="station-pills-group" role="radiogroup" aria-label="Select Antarctic Weather Station">
-            {Object.values(POLAR_STATIONS).map((st) => {
-              const isSelected = filters.station === st.slug;
-              const isJci = st.slug === "juan_carlos_i";
+      {/* 1. Dual Meteorological Station Modules */}
+      <div className="stations-dual-grid" role="radiogroup" aria-label="Antarctic Meteorological Stations">
+        {Object.values(POLAR_STATIONS).map((st) => {
+          const isSelected = filters.station === st.slug;
 
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  disabled={loading}
-                  onClick={() => onChange({ ...filters, station: st.slug })}
-                  className={`station-select-pill ${isSelected ? "selected" : ""} ${isJci ? "pill-jci" : "pill-gdc"}`}
+          return (
+            <div
+              key={st.id}
+              className={`station-card-module ${isSelected ? "selected" : ""}`}
+            >
+              {/* Station Selection Trigger Header */}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                disabled={loading}
+                onClick={() => onChange({ ...filters, station: st.slug })}
+                className="station-card-select-trigger"
+              >
+                <div className="station-card-header-top">
+                  <span className="station-card-name">{st.name}</span>
+                  <span className="station-wmo-tag font-tabular">WMO {st.wmoId}</span>
+                </div>
+                <div className="station-card-submeta">
+                  <span className="station-island-tag">{st.island} · Elevation {st.elevation}m</span>
+                </div>
+              </button>
+
+              {/* Station Specific Knowledge & Map Links (Always separated by clean divider) */}
+              <div className="station-card-actions">
+                <a
+                  href={st.wikipediaEnUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="station-sub-btn"
+                  title={`Read ${st.name} on English Wikipedia`}
                 >
-                  <span className={`station-status-dot ${isJci ? "dot-jci" : "dot-gdc"}`} />
-                  <span className="station-pill-name">{st.name}</span>
-                  <span className="station-pill-wmo font-tabular">WMO {st.wmoId}</span>
-                </button>
-              );
-            })}
-          </div>
+                  <IconWikipedia size={13} className="btn-icon" />
+                  <span>Wikipedia</span>
+                </a>
 
-          {/* Quick External Knowledge Links & Map Trigger */}
-          <div className="station-aux-links">
-            <a
-              href={currentStation.wikipediaEnUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="station-action-btn"
-              title={`Read ${currentStation.name} on English Wikipedia`}
-            >
-              <IconWikipedia size={13} className="btn-icon" />
-              <span>Wikipedia</span>
-              <IconExternalLink size={10} className="btn-ext-icon" />
-            </a>
+                <a
+                  href={st.wikipediaEsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="station-sub-btn"
+                  title={`Abrir ${st.name} en Wikipedia (Español)`}
+                >
+                  <span className="flag-icon">🇪🇸</span>
+                  <span>ES</span>
+                </a>
 
-            <a
-              href={currentStation.wikipediaEsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="station-action-btn"
-              title={`Abrir ${currentStation.name} en Wikipedia (Español)`}
-            >
-              <span className="flag-icon">🇪🇸</span>
-              <span>ES</span>
-            </a>
-
-            <button
-              type="button"
-              className="station-action-btn"
-              onClick={onOpenMap}
-              title="Open Geographic Polar Station Map"
-            >
-              <span className="map-icon">🗺️</span>
-              <span>Map</span>
-            </button>
-          </div>
-        </div>
+                <a
+                  href={st.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="station-sub-btn"
+                  title={`Open ${st.name} on Google Maps`}
+                >
+                  <span className="map-icon">🗺️</span>
+                  <span>Maps</span>
+                </a>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* 2. Time Window & Timezone */}
+      {/* 2. Secondary Row: Observation Window, Timezone, Channels & Fetch Data Action */}
       <div className="toolbar-row-secondary">
         <div className="toolbar-segment toolbar-timerange-segment">
           <label className="toolbar-label">OBSERVATION WINDOW</label>
@@ -139,20 +141,20 @@ export function AnalysisToolbar({
           />
         </div>
 
-        {/* 3. Channels Selector */}
+        {/* 3. Channels Selector with Restored Color Tags */}
         <div className="toolbar-segment toolbar-metrics-segment">
           <label className="toolbar-label">TELEMETRY CHANNELS</label>
-          <div className="metric-toggles-row">
+          <div className="metric-toggles-row" role="group" aria-label="Toggle telemetry metrics">
             <button
               type="button"
               className={`metric-toggle-chip temp-chip ${isTempChecked ? "active" : ""}`}
               onClick={() => toggleMetric("temperature")}
               disabled={loading}
-              role="checkbox"
-              aria-checked={isTempChecked}
+              aria-pressed={isTempChecked}
+              title="Air Temperature (°C)"
             >
-              <IconThermometer size={14} className="metric-chip-icon" />
-              <span className="metric-chip-label">Temperature</span>
+              <IconThermometer size={16} />
+              <span>Temperature</span>
               <span className="metric-chip-unit font-tabular">°C</span>
             </button>
 
@@ -161,11 +163,11 @@ export function AnalysisToolbar({
               className={`metric-toggle-chip pres-chip ${isPresChecked ? "active" : ""}`}
               onClick={() => toggleMetric("pressure")}
               disabled={loading}
-              role="checkbox"
-              aria-checked={isPresChecked}
+              aria-pressed={isPresChecked}
+              title="Atmospheric Pressure (hPa)"
             >
-              <IconGauge size={14} className="metric-chip-icon" />
-              <span className="metric-chip-label">Pressure</span>
+              <IconGauge size={16} />
+              <span>Pressure</span>
               <span className="metric-chip-unit font-tabular">hPa</span>
             </button>
 
@@ -174,24 +176,23 @@ export function AnalysisToolbar({
               className={`metric-toggle-chip wind-chip ${isWindChecked ? "active" : ""}`}
               onClick={() => toggleMetric("speed")}
               disabled={loading}
-              role="checkbox"
-              aria-checked={isWindChecked}
+              aria-pressed={isWindChecked}
+              title="Wind Velocity (m/s)"
             >
-              <IconWind size={14} className="metric-chip-icon" />
-              <span className="metric-chip-label">Wind Speed</span>
+              <IconWind size={16} />
+              <span>Wind Speed</span>
               <span className="metric-chip-unit font-tabular">m/s</span>
             </button>
           </div>
         </div>
 
-        {/* 4. Primary Fetch Action */}
+        {/* 4. Action Box */}
         <div className="toolbar-action-box">
           {loading && onCancel ? (
             <button
               type="button"
               className="toolbar-cancel-btn"
               onClick={onCancel}
-              title="Cancel In-Flight API Query"
             >
               Cancel
             </button>
@@ -201,17 +202,15 @@ export function AnalysisToolbar({
             type="submit"
             className="toolbar-fetch-btn"
             disabled={loading}
+            aria-busy={loading}
           >
             {loading ? (
               <>
-                <span className="spinner" />
-                <span>Fetching…</span>
+                <span className="spinner-indicator" />
+                <span>Streaming...</span>
               </>
             ) : (
-              <>
-                <IconSearch size={15} />
-                <span>Fetch Data</span>
-              </>
+              <span>Fetch Data</span>
             )}
           </button>
         </div>

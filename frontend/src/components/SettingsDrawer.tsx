@@ -168,6 +168,24 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               <option value="monthly">Monthly Mean</option>
             </select>
           </section>
+
+          {/* Product Guide & Technical Documentation */}
+          <section className="setting-group drawer-docs-section">
+            <label className="setting-label">Product Guide &amp; Technical Metadata</label>
+            <div className="drawer-docs-card">
+              <p className="docs-paragraph">
+                <strong>AEMET Antarctica Telemetry Portal</strong> provides official meteorological observation feeds from Spain&apos;s polar research stations in the South Shetland archipelago:
+              </p>
+              <ul className="docs-list">
+                <li><strong>BAE Juan Carlos I (89064)</strong>: Livingston Island (62°39′46″ S, 60°23′17″ W) · Elevation 12m.</li>
+                <li><strong>BAE Gabriel de Castilla (89070)</strong>: Deception Island (62°58′40″ S, 60°40′30″ W) · Elevation 15m.</li>
+              </ul>
+              <div className="docs-shortcuts">
+                <span className="shortcut-tag"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> Fetch Data</span>
+                <span className="shortcut-tag"><kbd>Esc</kbd> Close Modals</span>
+              </div>
+            </div>
+          </section>
         </div>
 
         <div className="drawer-footer">

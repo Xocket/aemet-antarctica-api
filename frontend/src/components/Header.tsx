@@ -1,43 +1,58 @@
 /**
  * Global Scientific Application Header.
- * Features official AEMET logo branding, product identity, live UTC clock, and utilities.
+ * Features official AEMET logo branding, Antarctica contour, theme-aware styling,
+ * real-time timezone synchronized clock, and settings drawer trigger.
  */
 
 import { useEffect, useState } from "react";
 
 import { useSettings } from "../context/SettingsContext";
-import { IconHelp, IconMoon, IconSettings, IconSun } from "./Icons";
+import { IconMoon, IconSettings, IconSun } from "./Icons";
 
 interface HeaderProps {
   onOpenSettings: () => void;
   isSettingsOpen: boolean;
+  timezone?: string;
 }
 
-export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
+export function Header({ onOpenSettings, isSettingsOpen, timezone = "UTC" }: HeaderProps) {
   const { theme, toggleTheme } = useSettings();
-  const [utcTimeStr, setUtcTimeStr] = useState<string>("");
+  const [clockTimeStr, setClockTimeStr] = useState<string>("");
 
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      const day = now.getUTCDate();
-      const month = now.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
-      const year = now.getUTCFullYear();
-      const hours = String(now.getUTCHours()).padStart(2, "0");
-      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-      const seconds = String(now.getUTCSeconds()).padStart(2, "0");
-      setUtcTimeStr(`${hours}:${minutes}:${seconds} UTC · ${day} ${month} ${year}`);
+      const tz = timezone || "UTC";
+      try {
+        const timePart = now.toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+          timeZone: tz,
+        });
+        const datePart = now.toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: tz,
+        });
+        const tzAbbr = tz === "UTC" ? "UTC" : tz.split("/").pop()?.replace(/_/g, " ") || tz;
+        setClockTimeStr(`${timePart} · ${datePart} (${tzAbbr})`);
+      } catch {
+        setClockTimeStr(now.toISOString().replace("T", " ").slice(0, 19) + " UTC");
+      }
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [timezone]);
 
   return (
     <header className="global-app-header" role="banner">
       {/* Brand & Identity */}
       <div className="header-identity-group">
-        <a href="/" className="header-brand-link" title="AEMET Antarctica Telemetry Portal">
+        <a href="/" className="header-brand-link" title="AEMET Antarctica Meteorological Portal">
           <img
             src="/detalle_logo_aemet.png"
             alt="AEMET - Agencia Estatal de Meteorología"
@@ -50,23 +65,30 @@ export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
 
         <div className="header-brand-divider" />
 
-        <div className="header-product-info">
-          <div className="product-title-row">
-            <h1 className="product-title">Antarctica Telemetry</h1>
-            <span className="product-edition-badge">AEMET OpenData</span>
-          </div>
-          <p className="product-subtitle">
-            Continuous meteorological observation network · Livingston &amp; Deception Islands
-          </p>
+        <div className="header-brand-center">
+          <img
+            src="/antartica_contour.svg"
+            alt="Antarctica Continent Contour"
+            className="header-antarctica-img"
+          />
+          <h1 className="product-title">Meteorological Telemetry</h1>
+          <a
+            href="https://opendata.aemet.es/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="product-edition-badge-link"
+            title="Visit AEMET OpenData Portal"
+          >
+            AEMET OpenData
+          </a>
         </div>
       </div>
 
       {/* Global Utilities */}
       <div className="header-utilities-group">
-        {/* Live UTC Clock */}
-        <div className="header-utc-clock font-tabular" title="Live Coordinated Universal Time (UTC)">
-          <span className="clock-pulse-dot" />
-          <span className="clock-text">LIVE {utcTimeStr}</span>
+        {/* Real-time Clock synchronized with selected Timezone */}
+        <div className="header-utc-clock font-tabular" title={`Current time in ${timezone}`}>
+          <span className="clock-text">{clockTimeStr}</span>
         </div>
 
         {/* Theme Switcher */}
@@ -80,28 +102,13 @@ export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
           {theme === "dark" ? <IconSun size={16} /> : <IconMoon size={16} />}
         </button>
 
-        {/* Technical Documentation Help */}
-        <button
-          type="button"
-          className="header-util-btn"
-          onClick={() =>
-            alert(
-              "AEMET Antarctica Telemetry Portal\n\nOfficial meteorological dataset from Spanish Antarctic Stations:\n• Juan Carlos I (WMO 89064, Livingston Island)\n• Gabriel de Castilla (WMO 89070, Deception Island)\n\nWorkflow:\n1. Choose station and query period in the Analysis Toolbar.\n2. Select desired telemetry channels (Temperature, Pressure, Wind).\n3. Click 'Fetch Data' to stream and visualize synchronized observations.",
-            )
-          }
-          title="Product Guide & Technical Metadata"
-          aria-label="Product Guide & Technical Metadata"
-        >
-          <IconHelp size={16} />
-        </button>
-
         {/* Settings Drawer Trigger */}
         <button
           type="button"
           className={`header-util-btn ${isSettingsOpen ? "active" : ""}`}
           onClick={onOpenSettings}
-          title="Open Explorer Settings"
-          aria-label="Open Explorer Settings"
+          title="Open Explorer Settings & Documentation"
+          aria-label="Open Explorer Settings & Documentation"
           aria-expanded={isSettingsOpen}
         >
           <IconSettings size={16} />

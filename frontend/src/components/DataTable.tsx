@@ -202,26 +202,43 @@ export function DataTable({ rows, aggregation, types }: DataTableProps) {
           Showing <strong>{startRow}–{endRow}</strong> of <strong>{totalRows}</strong> observations
         </div>
 
-        <div className="pagination-controls">
-          <button
-            type="button"
-            className="page-btn"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
-          >
-            ‹ Prev
-          </button>
-          <span className="page-current">
-            Page {pageIndex + 1} of {pageCount}
-          </span>
-          <button
-            type="button"
-            className="page-btn"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-          >
-            Next ›
-          </button>
+        <div className="pagination-right-group">
+          <div className="pagination-page-size-picker">
+            <label htmlFor="page-size-select" className="page-size-label">Rows per page:</label>
+            <select
+              id="page-size-select"
+              className="page-size-select font-tabular"
+              value={table.getState().pagination.pageSize}
+              onChange={(e) => table.setPageSize(Number(e.target.value))}
+            >
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+              <option value={250}>250</option>
+            </select>
+          </div>
+
+          <div className="pagination-controls">
+            <button
+              type="button"
+              className="page-btn"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              ‹ Prev
+            </button>
+            <span className="page-current font-tabular">
+              Page {pageIndex + 1} of {pageCount}
+            </span>
+            <button
+              type="button"
+              className="page-btn"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Next ›
+            </button>
+          </div>
         </div>
       </div>
     </div>

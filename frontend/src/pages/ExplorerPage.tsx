@@ -97,6 +97,7 @@ export function ExplorerPage() {
       <Header
         onOpenSettings={() => setIsSettingsOpen(true)}
         isSettingsOpen={isSettingsOpen}
+        timezone={filters.tz}
       />
 
       {/* Settings Slide-Over Drawer */}

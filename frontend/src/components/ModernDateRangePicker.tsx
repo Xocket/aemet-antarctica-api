@@ -1,18 +1,16 @@
 /**
- * High-Fidelity Multi-Month Date Range Picker Popover.
- * Developer-tool aesthetic (Linear / Vercel design system).
+ * Master Multi-Month Date & Time Range Picker Popover.
  * Features:
- * - Floating modal card with clean hairline border & soft shadow.
- * - Calendar header with month range and compact Year Dropdown Selector.
- * - Left-aligned campaign presets with generous spacing.
- * - Modern smooth toggle switch for Austral Summer Highlights (Nov–Mar).
- * - Contemporary styled Start / End time selectors.
- * - Crisp dark charcoal primary action button.
+ * - Rich hierarchical campaign presets for all historical years (1988–2026) with indented seasonal campaigns.
+ * - Custom interactive Time Selector with ONE single clock icon (no browser native clock duplicates).
+ * - 20-30% scaled up typography and touch targets.
+ * - Smooth month transition animation.
+ * - Perfectly aligned action buttons.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconClock } from "./Icons";
+import { IconCalendar, IconChevronDown, IconChevronLeft, IconChevronRight, IconClock } from "./Icons";
 
 interface ModernDateRangePickerProps {
   start: string;
@@ -21,18 +19,22 @@ interface ModernDateRangePickerProps {
   disabled?: boolean;
 }
 
-interface PresetItem {
+interface PresetEntry {
   id: string;
   label: string;
+  isIndented?: boolean;
+  isHeader?: boolean;
   getRange: () => { start: Date; end: Date; startTime: string; endTime: string };
 }
 
-const AVAILABLE_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020];
+// Generate hierarchical presets for ALL historical years (1988–2026)
+const CURRENT_YEAR = new Date().getFullYear();
+const AVAILABLE_YEARS = Array.from({ length: CURRENT_YEAR - 1988 + 1 }, (_, i) => CURRENT_YEAR - i);
 
-const PRESETS: PresetItem[] = [
+const GENERATED_PRESETS: PresetEntry[] = [
   {
-    id: "feb-2026",
-    label: "Feb 2026 Focus",
+    id: "feb-2026-bench",
+    label: "Feb 2026 Benchmark (10–12 Feb)",
     getRange: () => ({
       start: new Date(2026, 1, 10),
       end: new Date(2026, 1, 12),
@@ -41,48 +43,61 @@ const PRESETS: PresetItem[] = [
     }),
   },
   {
-    id: "full-2025",
-    label: "2025 Full Year",
+    id: "archive-all-time",
+    label: "All-Time Archive (1988–2026)",
     getRange: () => ({
-      start: new Date(2025, 0, 1),
-      end: new Date(2025, 11, 31),
-      startTime: "00:00",
-      endTime: "23:59",
-    }),
-  },
-  {
-    id: "full-2024",
-    label: "2024 Full Year",
-    getRange: () => ({
-      start: new Date(2024, 0, 1),
-      end: new Date(2024, 11, 31),
-      startTime: "00:00",
-      endTime: "23:59",
-    }),
-  },
-  {
-    id: "full-2023",
-    label: "2023 Full Year",
-    getRange: () => ({
-      start: new Date(2023, 0, 1),
-      end: new Date(2023, 11, 31),
-      startTime: "00:00",
-      endTime: "23:59",
-    }),
-  },
-  {
-    id: "archive-all",
-    label: "2020–2026 Archive",
-    getRange: () => ({
-      start: new Date(2020, 0, 1),
-      end: new Date(2026, 1, 12),
+      start: new Date(1988, 0, 1),
+      end: new Date(2026, 1, 24),
       startTime: "00:00",
       endTime: "23:59",
     }),
   },
 ];
 
+// Add each historical year with its indented Austral Summer (Nov-Mar) and Austral Winter (Apr-Oct)
+AVAILABLE_YEARS.forEach((year) => {
+  // Full Year
+  GENERATED_PRESETS.push({
+    id: `full-${year}`,
+    label: `${year} Full Year`,
+    getRange: () => ({
+      start: new Date(year, 0, 1),
+      end: new Date(year, 11, 31),
+      startTime: "00:00",
+      endTime: "23:59",
+    }),
+  });
+
+  // Indented Austral Summer Campaign (Nov of prev year to Mar of this year)
+  GENERATED_PRESETS.push({
+    id: `summer-${year}`,
+    label: `↳ ${year - 1}–${String(year).slice(2)} Summer (Nov–Mar)`,
+    isIndented: true,
+    getRange: () => ({
+      start: new Date(year - 1, 10, 1),
+      end: new Date(year, 2, 31),
+      startTime: "00:00",
+      endTime: "23:59",
+    }),
+  });
+
+  // Indented Austral Winter Campaign (Apr-Oct)
+  GENERATED_PRESETS.push({
+    id: `winter-${year}`,
+    label: `↳ ${year} Winter (Apr–Oct)`,
+    isIndented: true,
+    getRange: () => ({
+      start: new Date(year, 3, 1),
+      end: new Date(year, 9, 31),
+      startTime: "00:00",
+      endTime: "23:59",
+    }),
+  });
+});
+
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 
 function parseIso(isoStr: string): { date: Date; time: string } {
   if (!isoStr) {
@@ -139,6 +154,7 @@ export function ModernDateRangePicker({
   disabled,
 }: ModernDateRangePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<"left" | "right" | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Parse external props
@@ -154,7 +170,6 @@ export function ModernDateRangePicker({
   const [viewMonth, setViewMonth] = useState<Date>(
     new Date(parsedStart.date.getFullYear(), parsedStart.date.getMonth(), 1),
   );
-  const [highlightCoverage, setHighlightCoverage] = useState<boolean>(true);
 
   // Sync state when opened
   useEffect(() => {
@@ -188,11 +203,15 @@ export function ModernDateRangePicker({
   }, [viewMonth]);
 
   const handlePrevMonth = () => {
+    setSlideDirection("right");
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+    setTimeout(() => setSlideDirection(null), 200);
   };
 
   const handleNextMonth = () => {
+    setSlideDirection("left");
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+    setTimeout(() => setSlideDirection(null), 200);
   };
 
   const handleChangeYear = (newYear: number) => {
@@ -215,7 +234,7 @@ export function ModernDateRangePicker({
     }
   };
 
-  const handleSelectPreset = (preset: PresetItem) => {
+  const handleSelectPreset = (preset: PresetEntry) => {
     const r = preset.getRange();
     setTempStart(r.start);
     setTempEnd(r.end);
@@ -307,10 +326,6 @@ export function ModernDateRangePicker({
             const isHoverEnd =
               !tempEnd && hoverDate && isSameDay(item.date, hoverDate);
 
-            // Active Austral Summer (Nov-Mar) vs Winter (Apr-Oct)
-            const m = item.date.getMonth() + 1;
-            const isSummerSeason = m === 11 || m === 12 || m === 1 || m === 2 || m === 3;
-
             return (
               <button
                 key={item.date.toISOString()}
@@ -319,16 +334,12 @@ export function ModernDateRangePicker({
                   ${!item.isCurrentMonth ? "other-month" : ""} 
                   ${isStart ? "range-start" : ""} 
                   ${isEnd || isHoverEnd ? "range-end" : ""} 
-                  ${isInRange ? "in-range" : ""}
-                  ${highlightCoverage && !isSummerSeason ? "coverage-sparse" : "coverage-active"}`}
+                  ${isInRange ? "in-range" : ""}`}
                 onClick={() => handleDayClick(item.date)}
                 onMouseEnter={() => !tempEnd && setHoverDate(item.date)}
                 disabled={disabled}
               >
                 <span className="day-number font-tabular">{item.dayNum}</span>
-                {highlightCoverage && isSummerSeason && item.isCurrentMonth ? (
-                  <span className="data-dot" title="Active Campaign Telemetry" />
-                ) : null}
               </button>
             );
           })}
@@ -337,11 +348,12 @@ export function ModernDateRangePicker({
     );
   };
 
-  const monthRangeStr = `${viewMonth.toLocaleString("en-GB", { month: "long" })} – ${nextMonth.toLocaleString("en-GB", { month: "long" })}`;
+  const [startH, startM] = tempStartTime.split(":");
+  const [endH, endM] = tempEndTime.split(":");
 
   return (
     <div className="modern-datepicker-wrapper" ref={containerRef} data-testid="modern-date-range-picker">
-      {/* 1. Main Unified Trigger Input */}
+      {/* 1. Main Unified Trigger Input (20-30% larger, high-density) */}
       <div
         role="button"
         tabIndex={0}
@@ -349,10 +361,10 @@ export function ModernDateRangePicker({
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
         onKeyDown={(e) => e.key === "Enter" && !disabled && setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-label="Select Date and Time Range"
+        aria-label="Select Observation Date and Time Range"
       >
         <div className="trigger-icon-group">
-          <IconCalendar size={16} className="calendar-icon" />
+          <IconCalendar size={18} className="calendar-icon" />
           <div className="trigger-text-group">
             <span className="trigger-label">OBSERVATION WINDOW</span>
             <span className="trigger-value font-tabular">
@@ -371,15 +383,15 @@ export function ModernDateRangePicker({
       {isOpen ? (
         <div className="datepicker-popover-card" role="dialog" aria-modal="true">
           <div className="popover-main-layout">
-            {/* Left Sidebar: Quick Presets */}
+            {/* Left Sidebar: Complete Hierarchical Campaign Presets */}
             <aside className="popover-sidebar">
               <span className="sidebar-heading">CAMPAIGN PRESETS</span>
               <div className="sidebar-presets-list">
-                {PRESETS.map((p) => (
+                {GENERATED_PRESETS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
-                    className="sidebar-preset-btn"
+                    className={`sidebar-preset-btn ${p.isIndented ? "indented-preset" : ""}`}
                     onClick={() => handleSelectPreset(p)}
                   >
                     {p.label}
@@ -388,9 +400,9 @@ export function ModernDateRangePicker({
               </div>
             </aside>
 
-            {/* Right Main Panel: Calendars & Time Controls */}
+            {/* Right Main Panel: Calendars & Custom Time Selectors */}
             <div className="popover-calendar-section">
-              {/* Calendar Navigation Bar with Month Range & Compact Year Dropdown */}
+              {/* Calendar Navigation Bar with Centered Year Dropdown */}
               <div className="calendar-nav-bar">
                 <button
                   type="button"
@@ -399,26 +411,24 @@ export function ModernDateRangePicker({
                   title="Previous Month"
                   aria-label="Previous Month"
                 >
-                  <IconChevronLeft size={15} />
+                  <IconChevronLeft size={16} />
                 </button>
 
-                <div className="nav-display-range">
-                  <span className="nav-months-text">{monthRangeStr}</span>
-                  <div className="nav-year-select-wrap">
-                    <select
-                      className="nav-year-select font-tabular"
-                      value={viewMonth.getFullYear()}
-                      onChange={(e) => handleChangeYear(Number(e.target.value))}
-                      aria-label="Select Year"
-                    >
-                      {AVAILABLE_YEARS.map((y) => (
-                        <option key={y} value={y}>
-                          {y}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="nav-year-chevron">⌄</span>
-                  </div>
+                {/* Clean Centered Compact Year Dropdown Selector */}
+                <div className="nav-year-select-wrap">
+                  <select
+                    className="nav-year-select font-tabular"
+                    value={viewMonth.getFullYear()}
+                    onChange={(e) => handleChangeYear(Number(e.target.value))}
+                    aria-label="Select Year"
+                  >
+                    {AVAILABLE_YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <IconChevronDown size={14} className="nav-year-chevron-icon" />
                 </div>
 
                 <button
@@ -428,80 +438,97 @@ export function ModernDateRangePicker({
                   title="Next Month"
                   aria-label="Next Month"
                 >
-                  <IconChevronRight size={15} />
+                  <IconChevronRight size={16} />
                 </button>
               </div>
 
-              {/* Responsive Dual-Month Calendar Grid */}
-              <div className="calendar-months-grid">
+              {/* Responsive Dual-Month Calendar Grid with Slide Animation */}
+              <div className={`calendar-months-grid ${slideDirection ? `slide-${slideDirection}` : ""}`}>
                 {renderCalendarMonth(viewMonth)}
                 {renderCalendarMonth(nextMonth)}
               </div>
 
-              {/* Bottom Controls: Smooth Toggle Switch, Time Pickers & Actions */}
+              {/* Bottom Controls: Single Clock Icon, Custom Drum Time Pickers & Actions */}
               <div className="popover-footer-bar">
-                {/* Modern Smooth Toggle Switch */}
-                <div className="footer-switch-wrap">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={highlightCoverage}
-                    className={`modern-toggle-switch ${highlightCoverage ? "checked" : ""}`}
-                    onClick={() => setHighlightCoverage((prev) => !prev)}
-                    id="coverage-switch"
-                  >
-                    <span className="toggle-switch-thumb" />
-                  </button>
-                  <label htmlFor="coverage-switch" className="switch-text-label">
-                    Campaign Highlights: Summer (Nov–Mar)
-                  </label>
+                {/* Custom Time Selector with ONE Single Clock Icon */}
+                <div className="custom-time-range-group font-tabular">
+                  <IconClock size={16} className="custom-time-main-icon" />
+
+                  {/* Start Time Selector */}
+                  <div className="custom-time-picker-block">
+                    <span className="time-picker-tag">Start:</span>
+                    <div className="custom-time-inputs-row">
+                      <select
+                        aria-label="Start Hour"
+                        value={startH}
+                        onChange={(e) => setTempStartTime(`${e.target.value}:${startM}`)}
+                        className="custom-time-drum-select"
+                      >
+                        {HOURS_24.map((h) => (
+                          <option key={h} value={h}>{h}</option>
+                        ))}
+                      </select>
+                      <span className="time-colon">:</span>
+                      <select
+                        aria-label="Start Minute"
+                        value={startM}
+                        onChange={(e) => setTempStartTime(`${startH}:${e.target.value}`)}
+                        className="custom-time-drum-select"
+                      >
+                        {MINUTES_60.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <span className="time-arrow-separator">→</span>
+
+                  {/* End Time Selector */}
+                  <div className="custom-time-picker-block">
+                    <span className="time-picker-tag">End:</span>
+                    <div className="custom-time-inputs-row">
+                      <select
+                        aria-label="End Hour"
+                        value={endH}
+                        onChange={(e) => setTempEndTime(`${e.target.value}:${endM}`)}
+                        className="custom-time-drum-select"
+                      >
+                        {HOURS_24.map((h) => (
+                          <option key={h} value={h}>{h}</option>
+                        ))}
+                      </select>
+                      <span className="time-colon">:</span>
+                      <select
+                        aria-label="End Minute"
+                        value={endM}
+                        onChange={(e) => setTempEndTime(`${endH}:${e.target.value}`)}
+                        className="custom-time-drum-select"
+                      >
+                        {MINUTES_60.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="footer-right-controls">
-                  <div className="time-controls-group">
-                    <div className="time-field font-tabular">
-                      <IconClock size={13} className="time-icon" />
-                      <label htmlFor="popover-start-time">Start:</label>
-                      <input
-                        id="popover-start-time"
-                        type="time"
-                        className="time-input font-tabular"
-                        value={tempStartTime}
-                        onChange={(e) => setTempStartTime(e.target.value)}
-                      />
-                    </div>
-
-                    <span className="time-separator">→</span>
-
-                    <div className="time-field font-tabular">
-                      <IconClock size={13} className="time-icon" />
-                      <label htmlFor="popover-end-time">End:</label>
-                      <input
-                        id="popover-end-time"
-                        type="time"
-                        className="time-input font-tabular"
-                        value={tempEndTime}
-                        onChange={(e) => setTempEndTime(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="popover-actions-group">
-                    <button
-                      type="button"
-                      className="secondary-btn btn-sm"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="primary-btn btn-sm"
-                      onClick={handleApply}
-                    >
-                      Apply Window
-                    </button>
-                  </div>
+                {/* Primary & Secondary Actions aligned to calendar width */}
+                <div className="popover-actions-group">
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    onClick={handleApply}
+                  >
+                    Apply Window
+                  </button>
                 </div>
               </div>
             </div>

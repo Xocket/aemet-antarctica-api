@@ -5,8 +5,8 @@ import type { QueryFilters } from "../types/api";
 import { FilterBar } from "./FilterBar";
 
 const STATIONS = [
-  { slug: "juan_carlos_i", label: "Meteo Station Juan Carlos I" },
-  { slug: "gabriel_de_castilla", label: "Meteo Station Gabriel de Castilla" },
+  { slug: "juan_carlos_i", label: "Meteo Station Juan Carlos I (89064)" },
+  { slug: "gabriel_de_castilla", label: "Meteo Station Gabriel de Castilla (89070)" },
 ];
 
 const INITIAL_FILTERS: QueryFilters = {
@@ -19,7 +19,7 @@ const INITIAL_FILTERS: QueryFilters = {
 };
 
 describe("FilterBar", () => {
-  it("renders station options and initial values", () => {
+  it("renders station options, date controls, and submit button", () => {
     render(
       <FilterBar
         filters={INITIAL_FILTERS}
@@ -31,12 +31,12 @@ describe("FilterBar", () => {
     );
 
     expect(
-      screen.getByRole("option", { name: "Meteo Station Juan Carlos I" }),
+      screen.getByRole("option", { name: "Meteo Station Juan Carlos I (89064)" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "Meteo Station Gabriel de Castilla" }),
+      screen.getByRole("option", { name: "Meteo Station Gabriel de Castilla (89070)" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Query" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /Run Query/i })).toBeInTheDocument();
   });
 
   it("calls onChange when station changes", () => {
@@ -51,7 +51,7 @@ describe("FilterBar", () => {
       />,
     );
 
-    const stationSelect = screen.getByLabelText(/station/i);
+    const stationSelect = screen.getByLabelText(/Meteorological Station/i);
     fireEvent.change(stationSelect, { target: { value: "gabriel_de_castilla" } });
 
     expect(handleChange).toHaveBeenCalledWith(
@@ -71,7 +71,7 @@ describe("FilterBar", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Query" }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
 });

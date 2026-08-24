@@ -1,0 +1,110 @@
+/** Application Settings & Theme Context Provider. */
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+
+import {
+  type AppSettings,
+  type ChartViewMode,
+  DEFAULT_SETTINGS,
+  type DecimalPrecision,
+  type Theme,
+  type TimeFormat,
+} from "../types/settings";
+
+const STORAGE_KEY = "aemet_explorer_settings_v1";
+
+interface SettingsContextType {
+  settings: AppSettings;
+  theme: Theme;
+  timeFormat: TimeFormat;
+  decimalPrecision: DecimalPrecision;
+  chartViewMode: ChartViewMode;
+  toggleTheme: () => void;
+  setTheme: (theme: Theme) => void;
+  setTimeFormat: (format: TimeFormat) => void;
+  setDecimalPrecision: (precision: DecimalPrecision) => void;
+  setChartViewMode: (mode: ChartViewMode) => void;
+  updateSettings: (updates: Partial<AppSettings>) => void;
+}
+
+const SettingsContext = createContext<SettingsContextType | null>(null);
+
+function loadSettings(): AppSettings {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<AppSettings>;
+      return { ...DEFAULT_SETTINGS, ...parsed };
+    }
+  } catch {
+    /* ignore localStorage errors */
+  }
+  return DEFAULT_SETTINGS;
+}
+
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const [settings, setSettings] = useState<AppSettings>(loadSettings);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      /* ignore storage errors */
+    }
+    // Apply theme to document element
+    document.documentElement.setAttribute("data-theme", settings.theme);
+    if (settings.theme === "dark") {
+      document.documentElement.classList.add("dark");
+      document.documentElement.classList.remove("light");
+    } else {
+      document.documentElement.classList.add("light");
+      document.documentElement.classList.remove("dark");
+    }
+  }, [settings]);
+
+  const updateSettings = (updates: Partial<AppSettings>) => {
+    setSettings((prev) => ({ ...prev, ...updates }));
+  };
+
+  const toggleTheme = () => {
+    setSettings((prev) => ({
+      ...prev,
+      theme: prev.theme === "dark" ? "light" : "dark",
+    }));
+  };
+
+  const setTheme = (theme: Theme) => updateSettings({ theme });
+  const setTimeFormat = (timeFormat: TimeFormat) => updateSettings({ timeFormat });
+  const setDecimalPrecision = (decimalPrecision: DecimalPrecision) =>
+    updateSettings({ decimalPrecision });
+  const setChartViewMode = (chartViewMode: ChartViewMode) =>
+    updateSettings({ chartViewMode });
+
+  return (
+    <SettingsContext.Provider
+      value={{
+        settings,
+        theme: settings.theme,
+        timeFormat: settings.timeFormat,
+        decimalPrecision: settings.decimalPrecision,
+        chartViewMode: settings.chartViewMode,
+        toggleTheme,
+        setTheme,
+        setTimeFormat,
+        setDecimalPrecision,
+        setChartViewMode,
+        updateSettings,
+      }}
+    >
+      {children}
+    </SettingsContext.Provider>
+  );
+}
+
+export function useSettings() {
+  const context = useContext(SettingsContext);
+  if (!context) {
+    throw new Error("useSettings must be used within a SettingsProvider");
+  }
+  return context;
+}

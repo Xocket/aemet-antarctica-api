@@ -1,12 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { SettingsProvider } from "../context/SettingsContext";
 import type { Row } from "../types/api";
 import { DataTable } from "./DataTable";
 
 const ROWS: Row[] = [
   {
-    station: "JCI",
+    station: "Juan Carlos I",
     datetime: "2026-02-10T01:00:00+01:00",
     count: 6,
     temperature: -1.35,
@@ -14,7 +15,7 @@ const ROWS: Row[] = [
     speed: 8.5,
   },
   {
-    station: "JCI",
+    station: "Juan Carlos I",
     datetime: "2026-02-10T02:00:00+01:00",
     count: 6,
     temperature: -1.1,
@@ -24,32 +25,39 @@ const ROWS: Row[] = [
 ];
 
 describe("DataTable", () => {
-  it("renders rows and formatted metrics", () => {
+  it("renders split Date and Time columns with formatted metrics", () => {
     render(
-      <DataTable
-        rows={ROWS}
-        aggregation="hourly"
-        types={["temperature", "pressure", "speed"]}
-      />,
+      <SettingsProvider>
+        <DataTable
+          rows={ROWS}
+          aggregation="hourly"
+          types={["temperature", "pressure", "speed"]}
+        />
+      </SettingsProvider>,
     );
 
-    expect(screen.getByText("2026-02-10T01:00:00+01:00")).toBeInTheDocument();
-    expect(screen.getByText("2026-02-10T02:00:00+01:00")).toBeInTheDocument();
-    expect(screen.getByText("-1.35")).toBeInTheDocument();
-    expect(screen.getByText("980.40")).toBeInTheDocument();
-    expect(screen.getByText("8.50")).toBeInTheDocument();
+    expect(screen.getByText("Date")).toBeInTheDocument();
+    expect(screen.getByText(/Time/)).toBeInTheDocument();
+    expect(screen.getAllByText("10 Feb 2026").length).toBe(2);
+    expect(screen.getByText("01:00")).toBeInTheDocument();
+    expect(screen.getByText("02:00")).toBeInTheDocument();
+    expect(screen.getByText("-1.4")).toBeInTheDocument();
+    expect(screen.getByText("980.4")).toBeInTheDocument();
+    expect(screen.getByText("8.5")).toBeInTheDocument();
   });
 
   it("renders station column for raw aggregation", () => {
     render(
-      <DataTable
-        rows={ROWS}
-        aggregation="none"
-        types={["temperature"]}
-      />,
+      <SettingsProvider>
+        <DataTable
+          rows={ROWS}
+          aggregation="none"
+          types={["temperature"]}
+        />
+      </SettingsProvider>,
     );
 
     expect(screen.getByText("Station")).toBeInTheDocument();
-    expect(screen.getAllByText("JCI").length).toBe(2);
+    expect(screen.getAllByText("Juan Carlos I").length).toBe(2);
   });
 });

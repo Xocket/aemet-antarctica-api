@@ -1,4 +1,4 @@
-/** Results table: sortable, paginated, unit-aware (TanStack Table). */
+/** Calibrated scientific Data Table with split Date/Time, chronological sort, and tabular figures. */
 
 import {
   createColumnHelper,
@@ -6,19 +6,22 @@ import {
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  type SortingState,
   useReactTable,
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
+import { useSettings } from "../context/SettingsContext";
 import type { Aggregation, Metric, Row } from "../types/api";
-
-const METRIC_UNITS: Record<Metric, string> = {
-  temperature: "°C",
-  pressure: "hPa",
-  speed: "m/s",
-};
-
-const columnHelper = createColumnHelper<Row>();
+import {
+  detectDstTransition,
+  extractOffset,
+  formatDate,
+  formatMetric,
+  formatTime,
+  METRIC_LABELS,
+  METRIC_UNITS,
+} from "../utils/formatters";
 
 interface DataTableProps {
   rows: Row[];
@@ -26,49 +29,100 @@ interface DataTableProps {
   types: Metric[];
 }
 
+const columnHelper = createColumnHelper<Row>();
+
 export function DataTable({ rows, aggregation, types }: DataTableProps) {
-  const [sorting, setSorting] = useState([{ id: "datetime", desc: false }]);
+  const { timeFormat, decimalPrecision } = useSettings();
+
+  // DEFAULT SORT: Chronological ascending by date (earliest first)
+  const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: false }]);
+
+  const dstInfo = useMemo(() => detectDstTransition(rows), [rows]);
+
+  const activeMetrics = useMemo(() => {
+    return types.length > 0 ? types : (["temperature", "pressure", "speed"] as Metric[]);
+  }, [types]);
 
   const columns = useMemo(() => {
     const cols = [];
+
+    // Station Name (shown when raw records are present)
     if (aggregation === "none") {
       cols.push(
         columnHelper.accessor("station", {
           header: "Station",
-          cell: (info) => info.getValue() ?? "—",
+          cell: (info) => <span className="cell-station">{info.getValue() ?? "—"}</span>,
         }),
       );
     }
+
+    // Split Date Column
     cols.push(
       columnHelper.accessor("datetime", {
-        header: "Datetime (Europe/Madrid)",
-        cell: (info) => info.getValue(),
+        id: "date",
+        header: "Date",
+        cell: (info) => (
+          <span className="cell-date font-tabular">{formatDate(info.getValue())}</span>
+        ),
       }),
     );
-    if (aggregation === "none") {
+
+    // Split Time Column (with DST offset badge if range crosses DST)
+    cols.push(
+      columnHelper.accessor("datetime", {
+        id: "time",
+        header: `Time (${rows.length > 0 && rows[0].datetime.includes("+02:00") ? "CEST" : "CET"})`,
+        cell: (info) => {
+          const val = info.getValue();
+          const timeStr = formatTime(val, timeFormat);
+          const offsetStr = extractOffset(val);
+          return (
+            <div className="cell-time-wrapper font-tabular">
+              <span className="cell-time">{timeStr}</span>
+              {dstInfo.hasTransition && offsetStr ? (
+                <span className="cell-dst-offset">{offsetStr}</span>
+              ) : null}
+            </div>
+          );
+        },
+      }),
+    );
+
+    // Sample count / measurement count
+    if (aggregation !== "none") {
       cols.push(
-        columnHelper.accessor("count", { header: "Count" }) as never,
+        columnHelper.accessor("count", {
+          header: "Samples",
+          cell: (info) => (
+            <span className="cell-samples font-tabular">{info.getValue() ?? 1}</span>
+          ),
+        }),
       );
-    } else {
-      cols.push(columnHelper.accessor("count", { header: "Samples" }) as never);
     }
-    for (const metric of types) {
+
+    // Dynamic Metric Columns
+    for (const metric of activeMetrics) {
+      const label = METRIC_LABELS[metric];
+      const unit = METRIC_UNITS[metric];
       cols.push(
-        columnHelper.accessor(
-          (row) => row[metric],
-          {
-            id: metric,
-            header: `${metric} (${METRIC_UNITS[metric]})`,
-            cell: (info) => {
-              const value = info.getValue() as number | null;
-              return value === null || value === undefined ? "—" : value.toFixed(2);
-            },
+        columnHelper.accessor(metric, {
+          id: metric,
+          header: `${label} (${unit})`,
+          cell: (info) => {
+            const rawVal = info.getValue() as number | null | undefined;
+            const formatted = formatMetric(rawVal, metric, decimalPrecision);
+            return (
+              <span className={`cell-metric cell-metric-${metric} font-tabular`}>
+                {formatted}
+              </span>
+            );
           },
-        ) as never,
+        }),
       );
     }
+
     return cols;
-  }, [aggregation, types]);
+  }, [aggregation, activeMetrics, decimalPrecision, timeFormat, dstInfo, rows]);
 
   const table = useReactTable({
     data: rows,
@@ -81,55 +135,94 @@ export function DataTable({ rows, aggregation, types }: DataTableProps) {
     initialState: { pagination: { pageSize: 25 } },
   });
 
+  const pageIndex = table.getState().pagination.pageIndex;
+  const pageSize = table.getState().pagination.pageSize;
+  const pageCount = table.getPageCount() || 1;
+  const totalRows = rows.length;
+
+  const startRow = pageIndex * pageSize + 1;
+  const endRow = Math.min((pageIndex + 1) * pageSize, totalRows);
+
   return (
-    <div className="table-wrapper">
-      <table>
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th
-                  key={header.id}
-                  onClick={header.column.getToggleSortingHandler()}
-                  className="sortable"
-                >
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                  {{ asc: " ▲", desc: " ▼" }[header.column.getIsSorted() as string] ?? ""}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="pagination">
-        <button
-          type="button"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-        >
-          ‹ Prev
-        </button>
-        <span>
-          Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
-        </span>
-        <button
-          type="button"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-        >
-          Next ›
-        </button>
+    <div className="data-table-card" data-testid="data-table">
+      <div className="table-responsive-container">
+        <table className="precision-table">
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const isSorted = header.column.getIsSorted();
+                  const isSortable = header.column.getCanSort();
+                  const isNumeric = ["temperature", "pressure", "speed", "count", "samples"].includes(
+                    header.id,
+                  );
+
+                  return (
+                    <th
+                      key={header.id}
+                      onClick={isSortable ? header.column.getToggleSortingHandler() : undefined}
+                      className={`${isSortable ? "sortable" : ""} ${isNumeric ? "text-right" : ""}`}
+                    >
+                      <div className="th-inner">
+                        <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
+                        {isSorted ? (
+                          <span className="sort-indicator">{isSorted === "asc" ? " ▲" : " ▼"}</span>
+                        ) : isSortable ? (
+                          <span className="sort-idle"> ⇅</span>
+                        ) : null}
+                      </div>
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id}>
+                {row.getVisibleCells().map((cell) => {
+                  const isNumeric = ["temperature", "pressure", "speed", "count", "samples"].includes(
+                    cell.column.id,
+                  );
+                  return (
+                    <td key={cell.id} className={isNumeric ? "text-right" : ""}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Footer */}
+      <div className="table-pagination-bar">
+        <div className="pagination-info">
+          Showing <strong>{startRow}–{endRow}</strong> of <strong>{totalRows}</strong> observations
+        </div>
+
+        <div className="pagination-controls">
+          <button
+            type="button"
+            className="page-btn"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            ‹ Prev
+          </button>
+          <span className="page-current">
+            Page {pageIndex + 1} of {pageCount}
+          </span>
+          <button
+            type="button"
+            className="page-btn"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            Next ›
+          </button>
+        </div>
       </div>
     </div>
   );

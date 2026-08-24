@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SettingsProvider } from "../context/SettingsContext";
 import type { ObservationsResponse, Station } from "../types/api";
 import { ExplorerPage } from "./ExplorerPage";
 
@@ -79,9 +80,11 @@ describe("ExplorerPage", () => {
     });
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <ExplorerPage />
-      </QueryClientProvider>,
+      <SettingsProvider>
+        <QueryClientProvider client={queryClient}>
+          <ExplorerPage />
+        </QueryClientProvider>
+      </SettingsProvider>,
     );
 
     // Stations populate the selector.
@@ -91,20 +94,20 @@ describe("ExplorerPage", () => {
       ).toBeInTheDocument();
     });
 
-    // Press Query to arm the request.
-    fireEvent.click(screen.getByRole("button", { name: /query/i }));
+    // Press Run Query to arm the request.
+    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("status-banner")).toBeInTheDocument();
+      expect(screen.getByTestId("status-summary")).toBeInTheDocument();
     });
     expect(screen.getByTestId("cache-state")).toHaveTextContent("HIT");
-    expect(screen.getByTestId("status-banner")).toHaveTextContent("2 rows");
+    expect(screen.getByTestId("chip-count")).toHaveTextContent("2");
 
     await waitFor(() => {
-      expect(screen.getByText("2026-02-10T01:00:00+01:00")).toBeInTheDocument();
+      expect(screen.getByText("01:00")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("metric-chart")).toBeInTheDocument();
-    expect(screen.getByText(/Download CSV/i)).toHaveAttribute("href");
+    expect(screen.getByTestId("metric-charts")).toBeInTheDocument();
+    expect(screen.getByText(/Download CSV/i)).toBeInTheDocument();
   });
 
   it("surfaces API errors as a friendly banner", async () => {
@@ -129,9 +132,11 @@ describe("ExplorerPage", () => {
     });
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <ExplorerPage />
-      </QueryClientProvider>,
+      <SettingsProvider>
+        <QueryClientProvider client={queryClient}>
+          <ExplorerPage />
+        </QueryClientProvider>
+      </SettingsProvider>,
     );
 
     await waitFor(() => {
@@ -140,7 +145,7 @@ describe("ExplorerPage", () => {
       ).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /query/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/Invalid time zone/i);

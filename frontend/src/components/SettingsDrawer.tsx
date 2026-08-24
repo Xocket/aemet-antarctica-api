@@ -1,0 +1,188 @@
+/** Slide-over right Settings Drawer. */
+
+import { useEffect } from "react";
+
+import { useSettings } from "../context/SettingsContext";
+import type { Aggregation } from "../types/api";
+import { DEFAULT_SETTINGS, type DecimalPrecision, type Theme, type TimeFormat } from "../types/settings";
+import { IconMoon, IconSun, IconX } from "./Icons";
+
+interface SettingsDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
+  const {
+    settings,
+    theme,
+    timeFormat,
+    decimalPrecision,
+    setTheme,
+    setTimeFormat,
+    setDecimalPrecision,
+    updateSettings,
+  } = useSettings();
+
+  // Close on Escape key press
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="drawer-overlay" onClick={onClose} role="presentation">
+      <aside
+        className="drawer-panel"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Explorer Settings"
+      >
+        <div className="drawer-header">
+          <div>
+            <h2 className="drawer-title">Explorer Settings</h2>
+            <p className="drawer-subtitle">Preferences applied instantly and saved locally</p>
+          </div>
+          <button
+            type="button"
+            className="icon-button close-button"
+            onClick={onClose}
+            aria-label="Close Settings"
+          >
+            <IconX size={18} />
+          </button>
+        </div>
+
+        <div className="drawer-content">
+          {/* Theme Section */}
+          <section className="setting-group">
+            <label className="setting-label">Interface Theme</label>
+            <div className="segmented-control">
+              <button
+                type="button"
+                className={`segment-btn ${theme === "dark" ? "active" : ""}`}
+                onClick={() => setTheme("dark" as Theme)}
+              >
+                <IconMoon size={15} />
+                <span>Dark Mode</span>
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${theme === "light" ? "active" : ""}`}
+                onClick={() => setTheme("light" as Theme)}
+              >
+                <IconSun size={15} />
+                <span>Light Mode</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Time Format */}
+          <section className="setting-group">
+            <label className="setting-label">Time Display Format</label>
+            <div className="segmented-control">
+              <button
+                type="button"
+                className={`segment-btn ${timeFormat === "24h" ? "active" : ""}`}
+                onClick={() => setTimeFormat("24h" as TimeFormat)}
+              >
+                <span>24-Hour (14:00)</span>
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${timeFormat === "12h" ? "active" : ""}`}
+                onClick={() => setTimeFormat("12h" as TimeFormat)}
+              >
+                <span>12-Hour (02:00 PM)</span>
+              </button>
+            </div>
+            <p className="setting-help">
+              Controls time columns in the data table and chart tooltips.
+            </p>
+          </section>
+
+          {/* Numeric Decimal Precision */}
+          <section className="setting-group">
+            <label className="setting-label">Numeric Decimal Precision</label>
+            <div className="segmented-control">
+              <button
+                type="button"
+                className={`segment-btn ${decimalPrecision === 1 ? "active" : ""}`}
+                onClick={() => setDecimalPrecision(1 as DecimalPrecision)}
+              >
+                <span>1 Decimal (e.g. -4.2)</span>
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${decimalPrecision === 2 ? "active" : ""}`}
+                onClick={() => setDecimalPrecision(2 as DecimalPrecision)}
+              >
+                <span>2 Decimals (e.g. -4.25)</span>
+              </button>
+            </div>
+            <p className="setting-help">
+              Calibrates displayed precision for temperature, pressure, and wind speed.
+            </p>
+          </section>
+
+          {/* Default Station Preference */}
+          <section className="setting-group">
+            <label className="setting-label" htmlFor="default-station-select">
+              Default Station
+            </label>
+            <select
+              id="default-station-select"
+              className="setting-select"
+              value={settings.defaultStation}
+              onChange={(e) => updateSettings({ defaultStation: e.target.value })}
+            >
+              <option value="juan_carlos_i">Meteo Station Juan Carlos I (89064)</option>
+              <option value="gabriel_de_castilla">Meteo Station Gabriel de Castilla (89070)</option>
+            </select>
+          </section>
+
+          {/* Default Aggregation Preference */}
+          <section className="setting-group">
+            <label className="setting-label" htmlFor="default-agg-select">
+              Default Aggregation
+            </label>
+            <select
+              id="default-agg-select"
+              className="setting-select"
+              value={settings.defaultAggregation}
+              onChange={(e) =>
+                updateSettings({ defaultAggregation: e.target.value as Aggregation })
+              }
+            >
+              <option value="none">None (Raw 10-Minute)</option>
+              <option value="hourly">Hourly Mean</option>
+              <option value="daily">Daily Mean</option>
+              <option value="monthly">Monthly Mean</option>
+            </select>
+          </section>
+        </div>
+
+        <div className="drawer-footer">
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => updateSettings(DEFAULT_SETTINGS)}
+          >
+            Reset to Defaults
+          </button>
+          <button type="button" className="primary-btn" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}

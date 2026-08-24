@@ -381,23 +381,32 @@ To withstand thousands of requests from internal consumers without overloading A
 
 ## Frontend Exploration UI (Part 3)
 
-The exploration SPA is located in `frontend/` and provides:
+The exploration SPA is located in `frontend/` and provides a calibrated scientific research experience:
 
-- **Filter Bar**:
-  - Station selector (dynamic from `/api/v1/stations`).
-  - Datetime-local range pickers.
-  - Timezone input with validation hints.
-  - Aggregation mode selector (`none`, `hourly`, `daily`, `monthly`).
-  - Checkboxes for `temperature`, `pressure`, and `speed`.
-- **Status & Traceability Banner**:
-  - Displays row count, aggregation mode, input/output timezones, and cache state (`HIT` / `MISS`).
-  - Alerts if malformed source records were encountered and safely skipped.
-- **Interactive Multi-Series Chart**:
-  - Powered by **Recharts**, visualising selected metrics over time with responsive tooltips and metric units (°C, hPa, m/s).
-- **Sortable, Paginated Data Table**:
-  - Powered by **TanStack Table**, with client-side sorting on any column and 25-row pagination.
-- **Direct CSV Download**:
-  - One-click export downloading the active query directly as a CSV spreadsheet.
+- **Design Tokens & Theme Engine**:
+  - Precision scientific instrument aesthetic with genuine **Light and Dark modes** (sun/moon switch in header, persisted in `localStorage`).
+  - Strict numeric alignment with tabular figures (`font-variant-numeric: tabular-nums; font-family: var(--font-mono)`).
+  - Clear `:focus-visible` keyboard rings and 150ms transitions respecting `prefers-reduced-motion`.
+- **Searchable IANA Timezone Combobox**:
+  - Replaces free text with `Intl.supportedValuesOf('timeZone')`.
+  - Prioritizes a "Suggested" group at top (*Europe/Madrid (Station Output)*, *UTC (Base)*, and *Browser Local Time* with dynamic active offsets) followed by all alphabetical IANA zones.
+- **Type Toggle Chips**:
+  - Pill-shaped buttons matching input control heights with clear active/inactive visual states and metric accents.
+  - Inline reminder (*"No types selected — showing all 3 metrics"*) when 0 types are selected.
+- **Slide-Over Settings Drawer**:
+  - Slide-over panel accessible from the header gear icon: toggles between 12h/24h time formats, decimal precision (1 or 2 decimals), default stations, and default aggregations without requiring a page reload.
+- **Timeseries Small Multiples (Solving Scale Flattening)**:
+  - Default: **Small Multiples** (three stacked, synchronized mini-charts for Temperature in °C, Pressure in hPa, and Wind Speed in m/s).
+  - Each mini-chart has its own dynamic domain calculation (min/max with padding), ensuring no curve is visually flattened by incompatible scales.
+  - Synced cursor/hover crosshair and shared tooltip across all metrics.
+  - Optional toggle to switch to Combined Multi-Axis Overlay view.
+- **Calibrated Data Table**:
+  - **Split Date & Time columns** using `Intl.DateTimeFormat` (respects 12h/24h setting).
+  - **Chronological ascending default sort** (earliest timestamps on row 1).
+  - Explicit timezone header (`Time (CET)` / `Time (CEST)`), with inline per-row DST offset badges when queries cross DST transitions.
+  - Right-aligned numeric columns with tabular monospace figures.
+- **GitHub-Style Split Download Button**:
+  - Main button triggers instant download; right chevron menu switches between CSV spreadsheet (`.csv`) and JSON envelope (`.json`), updating the button label in place.
 
 ---
 
@@ -421,15 +430,16 @@ The project maintains comprehensive test coverage across both Python and TypeScr
 | [`test_summary_admin.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/integration/test_summary_admin.py) | Stations catalogue, summary endpoint, admin sync POST endpoint | 4 |
 | [`test_health.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_health.py) | Liveness (`/healthz`) and Readiness (`/readyz`) probes | 3 |
 
-### Frontend Test Matrix (12 Tests)
+### Frontend Test Matrix (23 Tests across 6 Suites)
 
-| Test Suite | Purpose |
-|---|---|
-| [`client.test.ts`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/api/client.test.ts) | Canonical query string generation, type filtering, CSV path builder |
-| [`ExplorerPage.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/pages/ExplorerPage.test.tsx) | End-to-end page test: filter arming, chart + table rendering, error alerts |
-| [`FilterBar.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/FilterBar.test.tsx) | Form controls, station selector, type toggle dispatching, submit handlers |
-| [`DataTable.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/DataTable.test.tsx) | Table columns, unit headers, sample count formatting |
-| [`StatusBanner.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/StatusBanner.test.tsx) | Cache HIT/MISS badges, row count display, malformed record warnings |
+| Test Suite | Purpose | Tests |
+|---|---|---|
+| [`formatters.test.ts`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/utils/formatters.test.ts) | Centralized formatting tests: metric precision, 12h/24h dates, DST detection | 11 |
+| [`client.test.ts`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/api/client.test.ts) | Canonical query string generation, type filtering, CSV path builder | 3 |
+| [`FilterBar.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/FilterBar.test.tsx) | Station dropdowns, date pickers, type toggles, query submit dispatching | 3 |
+| [`StatusSummary.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/StatusSummary.test.tsx) | Stat chips, cache HIT/MISS state, traceability disclosure, malformed warnings | 2 |
+| [`DataTable.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/DataTable.test.tsx) | Split Date and Time column rendering, tabular figures, unit labels | 2 |
+| [`ExplorerPage.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/pages/ExplorerPage.test.tsx) | Full page integration: arming query, chart + table rendering, error alerts | 2 |
 
 ### Running Quality Gates
 

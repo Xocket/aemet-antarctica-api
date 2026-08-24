@@ -1,8 +1,10 @@
-/** Scientific Query Filter Bar with precision instrument controls. */
+/** Scientific Query Filter Bar with interactive timeline picker, map trigger, and fast controls. */
 
-import React from "react";
+import React, { useState } from "react";
 
 import type { Aggregation, Metric, QueryFilters } from "../types/api";
+import { AntarcticaMap } from "./AntarcticaMap";
+import { TimelinePicker } from "./TimelinePicker";
 import { TimezoneCombobox } from "./TimezoneCombobox";
 import { TypeChips } from "./TypeChips";
 
@@ -11,98 +13,73 @@ interface FilterBarProps {
   stations: { slug: string; label: string }[];
   onChange: (next: QueryFilters) => void;
   onSubmit: () => void;
+  onCancel?: () => void;
+  onOpenStationModal: (slug: string) => void;
   loading: boolean;
+  isOfflineOnly: boolean;
+  onToggleOfflineOnly: (offline: boolean) => void;
 }
 
 const AGGREGATIONS: Array<{ value: Aggregation; label: string }> = [
-  { value: "none", label: "None (Raw 10-Min)" },
+  { value: "none", label: "None (Raw 10-Min Telemetry)" },
   { value: "hourly", label: "Hourly Mean" },
   { value: "daily", label: "Daily Mean" },
   { value: "monthly", label: "Monthly Mean" },
 ];
 
-function toDatetimeLocal(value: string): string {
-  return value.slice(0, 16);
-}
-
-function fromDatetimeLocal(value: string): string {
-  return value.length === 16 ? `${value}:00` : value;
-}
-
 export function FilterBar({
   filters,
-  stations,
+  stations: _stations,
   onChange,
   onSubmit,
+  onCancel,
+  onOpenStationModal,
   loading,
+  isOfflineOnly,
+  onToggleOfflineOnly,
 }: FilterBarProps) {
+  const [showMap, setShowMap] = useState(true);
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     onSubmit();
   };
 
   return (
-    <form className="filter-card" onSubmit={handleSubmit}>
+    <form className="filter-card" onSubmit={handleSubmit} data-testid="filter-bar">
+      {/* Interactive Antarctica Map */}
+      <div className="filter-map-wrapper">
+        <div className="map-toggle-row">
+          <span className="map-toggle-title">🗺️ Geographic Station Network</span>
+          <button
+            type="button"
+            className="secondary-btn btn-sm"
+            onClick={() => setShowMap((prev) => !prev)}
+          >
+            {showMap ? "Hide Polar Map" : "Show Polar Map"}
+          </button>
+        </div>
+
+        {showMap ? (
+          <AntarcticaMap
+            selectedStation={filters.station}
+            onSelectStation={(stationSlug) => onChange({ ...filters, station: stationSlug })}
+            onOpenStationModal={onOpenStationModal}
+          />
+        ) : null}
+      </div>
+
+      {/* Interactive Campaign Timeline & Month Range Selector */}
+      <TimelinePicker
+        start={filters.start}
+        end={filters.end}
+        onChangeRange={(start, end) => onChange({ ...filters, start, end })}
+        disabled={loading}
+      />
+
+      {/* Controls Grid */}
       <div className="filter-grid">
-        {/* Station Select */}
-        <div className="form-field">
-          <label htmlFor="station-select" className="field-label">
-            Meteorological Station
-          </label>
-          <div className="select-wrapper">
-            <select
-              id="station-select"
-              className="field-control"
-              value={filters.station}
-              onChange={(e) => onChange({ ...filters, station: e.target.value })}
-              disabled={loading}
-            >
-              {stations.map((s) => (
-                <option key={s.slug} value={s.slug}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Start DateTime */}
-        <div className="form-field">
-          <label htmlFor="start-datetime" className="field-label">
-            Start Datetime
-          </label>
-          <input
-            id="start-datetime"
-            type="datetime-local"
-            className="field-control"
-            value={toDatetimeLocal(filters.start)}
-            onChange={(e) =>
-              onChange({ ...filters, start: fromDatetimeLocal(e.target.value) })
-            }
-            required
-            disabled={loading}
-          />
-        </div>
-
-        {/* End DateTime */}
-        <div className="form-field">
-          <label htmlFor="end-datetime" className="field-label">
-            End Datetime
-          </label>
-          <input
-            id="end-datetime"
-            type="datetime-local"
-            className="field-control"
-            value={toDatetimeLocal(filters.end)}
-            onChange={(e) =>
-              onChange({ ...filters, end: fromDatetimeLocal(e.target.value) })
-            }
-            required
-            disabled={loading}
-          />
-        </div>
-
-        {/* Input Time Zone (Searchable Combobox) */}
+        {/* Timezone (Searchable IANA Combobox) */}
         <div className="form-field">
           <label className="field-label">
             Input Time Zone <span className="field-tag">Applies to Start &amp; End</span>
@@ -141,7 +118,7 @@ export function FilterBar({
           </div>
         </div>
 
-        {/* Metrics Filter (Pill Chips) */}
+        {/* Metric Channels (Pill Chips) */}
         <div className="form-field form-field-wide">
           <label className="field-label">Metric Channels</label>
           <TypeChips
@@ -152,22 +129,47 @@ export function FilterBar({
         </div>
       </div>
 
-      {/* Form Action Bar */}
-      <div className="filter-actions">
-        <button
-          type="submit"
-          className="query-submit-btn"
-          disabled={loading}
-        >
-          {loading ? (
-            <>
-              <span className="spinner" />
-              <span>Querying Timeseries…</span>
-            </>
-          ) : (
-            <span>Run Query</span>
-          )}
-        </button>
+      {/* Action Bar with Offline Toggle and Run/Cancel Buttons */}
+      <div className="filter-actions-bar">
+        <label className="offline-mode-toggle" title="When enabled, serves instantly from local SQLite cache without calling upstream AEMET">
+          <input
+            type="checkbox"
+            checked={isOfflineOnly}
+            onChange={(e) => onToggleOfflineOnly(e.target.checked)}
+            disabled={loading}
+          />
+          <span className="offline-toggle-label">
+            ⚡ <strong>Offline / Cache-Only Mode</strong> (Instant SQLite reads &lt;5ms)
+          </span>
+        </label>
+
+        <div className="action-buttons-group">
+          {loading && onCancel ? (
+            <button
+              type="button"
+              className="cancel-query-btn"
+              onClick={onCancel}
+              title="Abort in-flight request"
+            >
+              <span>✕ Stop Query</span>
+            </button>
+          ) : null}
+
+          <button
+            type="submit"
+            className="query-submit-btn"
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <span className="spinner" />
+                <span>Synchronizing AEMET Telemetry…</span>
+              </>
+            ) : (
+              <span>Run Timeseries Query</span>
+            )}
+          </button>
+        </div>
       </div>
     </form>
   );

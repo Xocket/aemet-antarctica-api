@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Meta, Row } from "../types/api";
 import { StatusSummary } from "./StatusSummary";
@@ -34,11 +34,19 @@ const ROWS: Row[] = [
 
 describe("StatusSummary", () => {
   it("renders dataset size chip, aggregation, range, and timezone", () => {
-    render(<StatusSummary meta={META} rows={ROWS} />);
+    render(
+      <StatusSummary
+        meta={META}
+        rows={ROWS}
+        queryDurationMs={12}
+        onOpenStationModal={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("chip-count")).toHaveTextContent("48");
     expect(screen.getByTestId("chip-aggregation")).toHaveTextContent("HOURLY");
     expect(screen.getByTestId("chip-timezone")).toHaveTextContent("Europe/Madrid");
+    expect(screen.getByTestId("chip-duration")).toHaveTextContent("12 ms");
     expect(screen.getByTestId("cache-state")).toHaveTextContent("HIT");
     expect(screen.getByRole("alert")).toHaveTextContent(/2 incomplete or unparseable source records/i);
   });
@@ -48,6 +56,7 @@ describe("StatusSummary", () => {
       <StatusSummary
         meta={{ ...META, cache: { hit: false, fetched_at_utc: null } }}
         rows={ROWS}
+        onOpenStationModal={vi.fn()}
       />,
     );
 

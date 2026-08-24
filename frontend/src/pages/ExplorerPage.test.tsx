@@ -73,7 +73,7 @@ describe("ExplorerPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads stations, auto-queries and renders chart + table + cache state", async () => {
+  it("loads stations, auto-queries and renders map, chart, feasibility panel, and table", async () => {
     vi.stubGlobal("fetch", fakeFetch());
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -87,21 +87,19 @@ describe("ExplorerPage", () => {
       </SettingsProvider>,
     );
 
-    // Stations populate the selector.
-    await waitFor(() => {
-      expect(
-        screen.getByRole("option", { name: "Meteo Station Gabriel de Castilla" }),
-      ).toBeInTheDocument();
-    });
+    // Map and timeline are present
+    expect(screen.getByTestId("polar-map")).toBeInTheDocument();
+    expect(screen.getByTestId("timeline-picker")).toBeInTheDocument();
 
-    // Press Run Query to arm the request.
-    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
+    // Press Run Timeseries Query to arm the request.
+    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId("status-summary")).toBeInTheDocument();
     });
     expect(screen.getByTestId("cache-state")).toHaveTextContent("HIT");
     expect(screen.getByTestId("chip-count")).toHaveTextContent("2");
+    expect(screen.getByTestId("feasibility-panel")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("01:00")).toBeInTheDocument();
@@ -139,13 +137,7 @@ describe("ExplorerPage", () => {
       </SettingsProvider>,
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole("option", { name: "Meteo Station Gabriel de Castilla" }),
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/Invalid time zone/i);

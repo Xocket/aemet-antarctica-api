@@ -14,6 +14,7 @@ import {
 
 import { useSettings } from "../context/SettingsContext";
 import type { Metric, Row } from "../types/api";
+import type { TimeFormat } from "../types/settings";
 import {
   formatDateTime,
   formatMetric,
@@ -122,12 +123,48 @@ function calculateStats(rows: Row[], metric: Metric, precision = 1) {
   };
 }
 
+function formatChartTick(
+  isoString: string,
+  timeFormat: TimeFormat,
+  rows: Row[],
+): string {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+
+  if (rows.length < 2) return formatDateTime(isoString, timeFormat);
+  const first = new Date(rows[0].datetime);
+  const last = new Date(rows[rows.length - 1].datetime);
+  const diffDays = Math.abs(last.getTime() - first.getTime()) / (1000 * 3600 * 24);
+
+  // Multi-month/multi-year: format as "Feb 26", "Mar 26"
+  if (diffDays > 45) {
+    return new Intl.DateTimeFormat("en-GB", {
+      month: "short",
+      year: "2-digit",
+      timeZone: "Europe/Madrid",
+    }).format(date);
+  }
+  // Multi-day: format as "10 Feb", "11 Feb"
+  if (diffDays > 2) {
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Europe/Madrid",
+    }).format(date);
+  }
+  // Within 1-2 days: format as "14:00"
+  return formatTime(isoString, timeFormat);
+}
+
 export function MetricCharts({ rows, types }: MetricChartsProps) {
   const { chartViewMode, setChartViewMode, timeFormat, decimalPrecision } = useSettings();
 
   const activeMetrics = useMemo(() => {
     return types.length > 0 ? types : (["temperature", "pressure", "speed"] as Metric[]);
   }, [types]);
+
+  const showDots = rows.length <= 35;
 
   if (rows.length === 0) {
     return null;
@@ -216,7 +253,7 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                       />
                       <XAxis
                         dataKey="datetime"
-                        tickFormatter={(val) => formatTime(val, timeFormat)}
+                        tickFormatter={(val) => formatChartTick(val, timeFormat, rows)}
                         stroke="var(--color-text-muted)"
                         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                         tickLine={false}
@@ -238,8 +275,8 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                         dataKey={metric}
                         stroke={color.primary}
                         strokeWidth={2}
-                        dot={false}
-                        activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff" }}
+                        dot={showDots ? { r: 3.5, strokeWidth: 1 } : false}
+                        activeDot={{ r: 5, strokeWidth: 1, stroke: "#fff" }}
                         isAnimationActive={false}
                       />
                     </LineChart>
@@ -260,7 +297,7 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" />
               <XAxis
                 dataKey="datetime"
-                tickFormatter={(val) => formatTime(val, timeFormat)}
+                tickFormatter={(val) => formatChartTick(val, timeFormat, rows)}
                 stroke="var(--color-text-muted)"
                 tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
               />

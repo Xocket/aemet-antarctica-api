@@ -1,23 +1,47 @@
-/** Structured Results Summary and Metadata Status component. */
+/** Structured Results Summary, Metadata Status, and Polar Winter Intelligence. */
 
 import { useMemo, useState } from "react";
 
 import type { Meta, Row } from "../types/api";
+import { STATION_DETAILS } from "../types/stations";
 import { detectDstTransition, formatDate } from "../utils/formatters";
 import { IconAlertTriangle, IconChevronDown, IconInfo } from "./Icons";
 
 interface StatusSummaryProps {
   meta: Meta;
   rows: Row[];
+  queryDurationMs?: number | null;
+  onOpenStationModal: (slug: string) => void;
 }
 
-export function StatusSummary({ meta, rows }: StatusSummaryProps) {
+export function StatusSummary({
+  meta,
+  rows,
+  queryDurationMs,
+  onOpenStationModal,
+}: StatusSummaryProps) {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const dstInfo = useMemo(() => detectDstTransition(rows), [rows]);
 
   const startDateFormatted = formatDate(meta.start_utc);
   const endDateFormatted = formatDate(meta.end_utc);
+
+  // Check if queried window spans polar winter (April to October)
+  const isWinterOverlap = useMemo(() => {
+    const start = new Date(meta.start_utc);
+    const end = new Date(meta.end_utc);
+    const diffMonths = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+
+    if (diffMonths >= 3) {
+      // Any multi-month range spanning across winter
+      return true;
+    }
+    const startMonth = start.getUTCMonth() + 1; // 1-12
+    return startMonth >= 4 && startMonth <= 10;
+  }, [meta.start_utc, meta.end_utc]);
+
+  const stationDetail = STATION_DETAILS[meta.station];
 
   return (
     <div className="status-summary-card" data-testid="status-summary">
@@ -51,7 +75,33 @@ export function StatusSummary({ meta, rows }: StatusSummaryProps) {
             </span>
           </span>
         </div>
+
+        {queryDurationMs !== undefined && queryDurationMs !== null ? (
+          <div className="stat-chip stat-chip-speed" data-testid="chip-duration">
+            <span className="stat-chip-label">QUERY TIME</span>
+            <span className="stat-chip-value font-tabular">
+              ⏱ {queryDurationMs < 1000 ? `${queryDurationMs} ms` : `${(queryDurationMs / 1000).toFixed(2)} s`}
+            </span>
+          </div>
+        ) : null}
       </div>
+
+      {/* Polar Winter Notice Banner (when window includes winter months) */}
+      {isWinterOverlap ? (
+        <div className="polar-winter-banner" role="status">
+          <span className="polar-winter-icon">❄️</span>
+          <div className="polar-winter-text">
+            <strong>Austral Polar Winter Operational Notice:</strong> Spanish Antarctic stations (*Juan Carlos I* &amp; *Gabriel de Castilla*) operate exclusively during the Austral Summer (Nov–Mar). During the polar winter (Apr–Oct), bases are uncrewed and winterized. Gaps in data during polar winter reflect this natural operational schedule.{" "}
+            <button
+              type="button"
+              className="inline-modal-link"
+              onClick={() => onOpenStationModal(meta.station)}
+            >
+              View Official Operating Schedule &amp; Sources ↗
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* DST Transition Notice Banner */}
       {dstInfo.hasTransition ? (
@@ -90,7 +140,7 @@ export function StatusSummary({ meta, rows }: StatusSummaryProps) {
             >
               CACHE {meta.cache?.hit ? "HIT" : "MISS"}
             </span>
-            <span>Traceability &amp; Upstream Origin</span>
+            <span>Traceability &amp; Upstream Origin ({meta.station_label})</span>
           </span>
           <IconChevronDown
             size={14}
@@ -119,10 +169,12 @@ export function StatusSummary({ meta, rows }: StatusSummaryProps) {
                   <span className="detail-val">{meta.cache.fetched_at_utc}</span>
                 </div>
               ) : null}
-              <div className="detail-item">
-                <span className="detail-key">Input Query Timezone:</span>
-                <span className="detail-val">{meta.input_timezone}</span>
-              </div>
+              {stationDetail ? (
+                <div className="detail-item">
+                  <span className="detail-key">Geographic Coordinates:</span>
+                  <span className="detail-val">{stationDetail.coordinates.lat}, {stationDetail.coordinates.lon} ({stationDetail.elevation})</span>
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}

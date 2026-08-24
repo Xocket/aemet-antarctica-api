@@ -19,27 +19,26 @@ const INITIAL_FILTERS: QueryFilters = {
 };
 
 describe("FilterBar", () => {
-  it("renders station options, date controls, and submit button", () => {
+  it("renders station options, timeline picker, and submit button", () => {
     render(
       <FilterBar
         filters={INITIAL_FILTERS}
         stations={STATIONS}
         onChange={vi.fn()}
         onSubmit={vi.fn()}
+        onOpenStationModal={vi.fn()}
         loading={false}
+        isOfflineOnly={false}
+        onToggleOfflineOnly={vi.fn()}
       />,
     );
 
-    expect(
-      screen.getByRole("option", { name: "Meteo Station Juan Carlos I (89064)" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("option", { name: "Meteo Station Gabriel de Castilla (89070)" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Run Query/i })).toBeInTheDocument();
+    expect(screen.getByTestId("polar-map")).toBeInTheDocument();
+    expect(screen.getByTestId("timeline-picker")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Run Timeseries Query/i })).toBeInTheDocument();
   });
 
-  it("calls onChange when station changes", () => {
+  it("calls onChange when station is selected from the map", () => {
     const handleChange = vi.fn();
     render(
       <FilterBar
@@ -47,12 +46,15 @@ describe("FilterBar", () => {
         stations={STATIONS}
         onChange={handleChange}
         onSubmit={vi.fn()}
+        onOpenStationModal={vi.fn()}
         loading={false}
+        isOfflineOnly={false}
+        onToggleOfflineOnly={vi.fn()}
       />,
     );
 
-    const stationSelect = screen.getByLabelText(/Meteorological Station/i);
-    fireEvent.change(stationSelect, { target: { value: "gabriel_de_castilla" } });
+    const gdcPill = screen.getByText("Gabriel de Castilla");
+    fireEvent.click(gdcPill);
 
     expect(handleChange).toHaveBeenCalledWith(
       expect.objectContaining({ station: "gabriel_de_castilla" }),
@@ -67,11 +69,14 @@ describe("FilterBar", () => {
         stations={STATIONS}
         onChange={vi.fn()}
         onSubmit={handleSubmit}
+        onOpenStationModal={vi.fn()}
         loading={false}
+        isOfflineOnly={false}
+        onToggleOfflineOnly={vi.fn()}
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Run Query/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run Timeseries Query/i }));
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,12 +1,16 @@
-import { useMemo, useState } from "react";
+/** Main Scientific Explorer Page with full interactive map, timeline picker, and engineering feasibility. */
+
+import { useMemo, useRef, useState } from "react";
 
 import { DataTable } from "../components/DataTable";
 import { DownloadSplitButton } from "../components/DownloadSplitButton";
+import { FeasibilityPanel } from "../components/FeasibilityPanel";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
 import { IconAlertTriangle, IconInfo } from "../components/Icons";
 import { MetricCharts } from "../components/MetricCharts";
 import { SettingsDrawer } from "../components/SettingsDrawer";
+import { StationModal } from "../components/StationModal";
 import { StatusSummary } from "../components/StatusSummary";
 import { useSettings } from "../context/SettingsContext";
 import { useObservations, useStations } from "../hooks/useApi";
@@ -15,8 +19,11 @@ import type { QueryFilters } from "../types/api";
 export function ExplorerPage() {
   const { settings } = useSettings();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [activeModalStation, setActiveModalStation] = useState<string | null>(null);
+  const [isOfflineOnly, setIsOfflineOnly] = useState(false);
+  const [queryDurationMs, setQueryDurationMs] = useState<number | null>(null);
 
-  // Default filters initialized with verified 2026 Antarctica campaign window
+  // Initial verified 2026 campaign default
   const initialFilters = useMemo<QueryFilters>(
     () => ({
       station: settings.defaultStation || "juan_carlos_i",
@@ -32,16 +39,41 @@ export function ExplorerPage() {
   const [filters, setFilters] = useState<QueryFilters>(initialFilters);
   const [armedFilters, setArmedFilters] = useState<QueryFilters | null>(null);
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const queryStartTimestampRef = useRef<number | null>(null);
+
   const stationsQuery = useStations();
   const observationsQuery = useObservations(
     armedFilters ?? filters,
     armedFilters !== null,
   );
 
+  const handleRunQuery = () => {
+    queryStartTimestampRef.current = performance.now();
+    setQueryDurationMs(null);
+    setArmedFilters({ ...filters });
+  };
+
+  const handleCancelQuery = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    setArmedFilters(null);
+  };
+
+  // Compute duration once data arrives
   const response = observationsQuery.data;
   const isFetching = observationsQuery.isFetching;
   const isError = observationsQuery.isError;
   const error = observationsQuery.error;
+
+  useMemo(() => {
+    if (response && queryStartTimestampRef.current !== null) {
+      const elapsed = Math.round(performance.now() - queryStartTimestampRef.current);
+      setQueryDurationMs(elapsed);
+      queryStartTimestampRef.current = null;
+    }
+  }, [response]);
 
   const stationOptions = useMemo(() => {
     if (stationsQuery.data && stationsQuery.data.length > 0) {
@@ -67,13 +99,23 @@ export function ExplorerPage() {
         onClose={() => setIsSettingsOpen(false)}
       />
 
-      {/* Filter Control Form */}
+      {/* Geological & Wikipedia Reference Modal */}
+      <StationModal
+        stationSlug={activeModalStation}
+        onClose={() => setActiveModalStation(null)}
+      />
+
+      {/* Interactive Filter Card with Polar Map and Timeline */}
       <FilterBar
         filters={filters}
         stations={stationOptions}
         onChange={setFilters}
-        onSubmit={() => setArmedFilters({ ...filters })}
+        onSubmit={handleRunQuery}
+        onCancel={handleCancelQuery}
+        onOpenStationModal={setActiveModalStation}
         loading={isFetching}
+        isOfflineOnly={isOfflineOnly}
+        onToggleOfflineOnly={setIsOfflineOnly}
       />
 
       {/* Error Alert State */}
@@ -90,9 +132,9 @@ export function ExplorerPage() {
       {!response && !isFetching && armedFilters === null ? (
         <div className="state-box" data-testid="state-idle">
           <IconInfo size={28} className="state-icon" />
-          <h3 className="state-title">Ready for Timeseries Query</h3>
+          <h3 className="state-title">Ready for Antarctic Timeseries Exploration</h3>
           <p className="state-desc">
-            Adjust meteorological station, datetime window, timezone, and metric channels above, then press <strong>Run Query</strong>.
+            Select a station from the map or pick an Austral Summer campaign above, then click <strong>Run Timeseries Query</strong>.
           </p>
         </div>
       ) : null}
@@ -100,25 +142,46 @@ export function ExplorerPage() {
       {/* Loading In-Progress State */}
       {isFetching && !response ? (
         <div className="state-box" data-testid="state-loading">
-          <div className="spinner" style={{ width: 28, height: 28, borderWidth: 3 }} />
-          <h3 className="state-title">Retrieving Antarctic Observations…</h3>
+          <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3 }} />
+          <h3 className="state-title">Synchronizing Antarctic Telemetry…</h3>
           <p className="state-desc">
-            Consulting persistent SQLite cache and checking AEMET OpenData delta coverage.
+            Consulting persistent SQLite WAL cache and downloading monthly campaign data chunks from AEMET OpenData.
           </p>
+          <button
+            type="button"
+            className="secondary-btn btn-sm"
+            onClick={handleCancelQuery}
+            style={{ marginTop: 8 }}
+          >
+            Cancel Query
+          </button>
         </div>
       ) : null}
 
       {/* Results View */}
       {response ? (
         <>
-          {/* Metadata Summary Chips & System Traceability */}
-          <StatusSummary meta={response.meta} rows={response.data} />
+          {/* Metadata Summary Chips, Query Stopwatch & Polar Winter Notice */}
+          <StatusSummary
+            meta={response.meta}
+            rows={response.data}
+            queryDurationMs={queryDurationMs}
+            onOpenStationModal={setActiveModalStation}
+          />
+
+          {/* Wind Farm Engineering Feasibility Readout */}
+          {response.data.length > 0 ? (
+            <FeasibilityPanel
+              rows={response.data}
+              stationLabel={response.meta.station_label}
+            />
+          ) : null}
 
           {/* Action Toolbar with Split Download */}
           {response.data.length > 0 && armedFilters ? (
             <div className="action-toolbar-row">
               <span className="results-badge">
-                Showing <strong>{response.data.length}</strong> calibrated records
+                Showing <strong>{response.data.length}</strong> calibrated {response.meta.aggregation === "none" ? "observations" : "aggregated buckets"}
               </span>
               <DownloadSplitButton filters={armedFilters} />
             </div>
@@ -128,10 +191,9 @@ export function ExplorerPage() {
           {response.data.length === 0 ? (
             <div className="state-box" data-testid="state-empty">
               <IconInfo size={28} />
-              <h3 className="state-title">No Observations Found</h3>
+              <h3 className="state-title">No Observations Recorded for this Window</h3>
               <p className="state-desc">
-                No measurements were recorded for this station during the selected time range.
-                Antarctic stations primarily operate during campaign seasons (November–March). Try widening the time range.
+                The station was closed or inactive during this specific timeframe. Spanish Antarctic bases operate exclusively during the Austral Summer Campaign (November to March). Try selecting a summer campaign preset above.
               </p>
             </div>
           ) : (
@@ -153,10 +215,10 @@ export function ExplorerPage() {
       {/* Footer */}
       <footer className="footer-bar">
         <span>
-          Data Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic Program
+          Data Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic Program (CSIC &amp; Ejército de Tierra)
         </span>
         <span>
-          Local SQLite Persistence (WAL Mode) · Sub-millisecond Cache Coordination
+          Local SQLite Persistence (WAL Mode) · Sub-millisecond Coordination
         </span>
       </footer>
     </div>

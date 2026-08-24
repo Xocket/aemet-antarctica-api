@@ -1,0 +1,126 @@
+"""Integration tests for summary, stations-status and admin sync (FR-21)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+from app.aemet.client import AemetClient
+from app.core.config import Settings
+from app.db.repository import ObservationsRepository
+from app.main import create_app
+from app.sync.service import ObservationsService
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy.ext.asyncio import create_async_engine
+
+BASE = "https://opendata.aemet.es/opendata/api"
+DATOS_URL = "https://opendata.aemet.es/opendata/sh/sum123/data.json"
+
+RECORDS = [
+    {
+        "nombre": "JCI Estacion meteorologica",
+        "fhora": "2024-01-05T00:00:00Z",
+        "temp": 1.0,
+        "pres": 990.0,
+        "vel": 8.0,
+    },
+    {
+        "nombre": "JCI Estacion meteorologica",
+        "fhora": "2024-01-05T00:10:00Z",
+        "temp": None,
+        "pres": None,
+        "vel": 9.0,
+    },
+]
+
+
+class NoSleep:
+    async def __call__(self, seconds: float) -> None:
+        pass
+
+
+@pytest.fixture
+async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
+    application = create_app()
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path}/api.db")
+    repository = ObservationsRepository(engine)
+    await repository.create_all()
+    settings = Settings(AEMET_API_KEY="test-key", SCHEDULER_ENABLED=False)
+    test_client = AemetClient(
+        settings,
+        http=httpx.AsyncClient(base_url=BASE),
+        limiter=None,
+        sleep=NoSleep(),
+    )
+    application.state.observations_service = ObservationsService(test_client, repository, settings)
+    yield application
+    await test_client.aclose()
+    await repository.aclose()
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient[None, None]]:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as async_client:
+        yield async_client
+
+
+@respx.mock
+async def test_summary_reports_counts_and_availability(client: AsyncClient[None, None]) -> None:
+    respx.get(
+        f"{BASE}/antartida/datos/fechaini/2024-01-05T00:00:00UTC"
+        f"/fechafin/2024-01-06T00:00:00UTC/estacion/89064"
+    ).mock(return_value=Response(200, json={"estado": 200, "datos": DATOS_URL}))
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+
+    response = await client.get(
+        "/api/v1/observations/summary"
+        "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-05T01:00:00"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    summary = body["summary"]
+    assert summary["rows"] == 2
+    assert summary["first_datetime"] == "2024-01-05T00:00:00+00:00"
+    assert summary["last_datetime"] == "2024-01-05T00:10:00+00:00"
+    assert summary["metrics"]["temperature"] == {"available": 1, "missing": 1}
+    assert summary["metrics"]["speed"] == {"available": 2, "missing": 0}
+
+
+async def test_stations_include_sync_status(client: AsyncClient[None, None]) -> None:
+    response = await client.get("/api/v1/stations")
+    assert response.status_code == 200
+    stations = response.json()["stations"]
+    assert len(stations) == 2
+    by_slug = {s["slug"]: s for s in stations}
+    assert by_slug["juan_carlos_i"]["status"]["last_sync_utc"] is None
+
+
+@respx.mock
+async def test_admin_sync_triggers_refresh(client: AsyncClient[None, None]) -> None:
+    respx.get(url__startswith=f"{BASE}/antartida/datos/").mock(
+        return_value=Response(200, json={"estado": 404, "datos": None})
+    )
+    response = await client.post("/api/v1/admin/sync")
+    assert response.status_code == 202
+    body = response.json()
+    assert body["triggered"] is True
+    assert set(body["summary"].keys()) == {"juan_carlos_i", "gabriel_de_castilla"}
+
+
+@respx.mock
+async def test_admin_sync_rejects_bad_token(
+    client: AsyncClient[None, None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(
+        settings.admin_sync_token, "get_secret_value", lambda: "sekrit", raising=False
+    )
+    response = await client.post("/api/v1/admin/sync", headers={"Authorization": "Bearer nope"})
+    assert response.status_code == 401

@@ -103,12 +103,13 @@ class ObservationsResponse(BaseModel):
 
 
 class StationOut(BaseModel):
-    """A station catalogue entry (FR-6)."""
+    """A station catalogue entry (FR-6), with cache status when available."""
 
     slug: str
     aemet_id: str
     label: str
     tz: str
+    status: dict[str, object] | None = None
 
 
 class StationsResponse(BaseModel):

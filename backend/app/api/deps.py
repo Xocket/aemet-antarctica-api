@@ -18,3 +18,8 @@ def get_observations_service(request: Request) -> ObservationsService:
             "Set the AEMET_API_KEY environment variable to enable this endpoint.",
         )
     return service
+
+
+def get_observations_service_or_none(request: Request) -> ObservationsService | None:
+    """Like :func:`get_observations_service` but tolerates unconfigured apps."""
+    return getattr(request.app.state, "observations_service", None)

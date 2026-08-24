@@ -16,8 +16,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.aemet.client import AemetClient
+from app.api.v1.admin import router as admin_router
 from app.api.v1.observations import router as observations_router
 from app.api.v1.stations import router as stations_router
+from app.api.v1.summary import router as summary_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import setup_logging
@@ -102,7 +104,9 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(observations_router, prefix="/api/v1")
+    app.include_router(summary_router, prefix="/api/v1")
     app.include_router(stations_router, prefix="/api/v1")
+    app.include_router(admin_router, prefix="/api/v1")
 
     @app.get("/healthz", tags=["ops"], summary="Liveness probe")
     async def healthz() -> dict[str, str]:

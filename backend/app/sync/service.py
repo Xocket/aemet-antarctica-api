@@ -45,11 +45,12 @@ class CacheInfo:
 
 @dataclass(frozen=True, slots=True)
 class ServiceResult:
-    """Rendered rows, quality counters and cache metadata."""
+    """Rendered rows, quality counters, cache metadata and optional stats."""
 
     rows: list[RenderedRow]
     malformed: int
     cache: CacheInfo
+    body: dict[str, object] | None = None  # summary payload (get_summary)
 
 
 def align_to_days(start: datetime, end: datetime) -> tuple[datetime, datetime]:
@@ -212,6 +213,49 @@ class ObservationsService:
                 result.malformed,
             )
             return now, True
+
+    # ------------------------------------------------------------------ #
+    # summary (FR-21) & station status                                   #
+    # ------------------------------------------------------------------ #
+
+    async def get_summary(self, request: ObservationsRequest) -> ServiceResult:
+        """Coverage/availability stats for the raw series in a window."""
+        # Reuse the read path with NONE aggregation, then compute stats.
+        result = await self.get_observations(request)
+        observations = await self._repository.fetch_range(
+            request.station, request.start_utc, request.end_utc
+        )
+        total = len(observations)
+        body: dict[str, object] = {
+            "rows": total,
+            "first_datetime": observations[0].datetime_utc.isoformat() if observations else None,
+            "last_datetime": observations[-1].datetime_utc.isoformat() if observations else None,
+            "metrics": {
+                metric.value: {
+                    "available": sum(
+                        1 for obs in observations if getattr(obs, metric.value) is not None
+                    ),
+                    "missing": sum(1 for obs in observations if getattr(obs, metric.value) is None),
+                }
+                for metric in Metric
+            },
+        }
+        return ServiceResult(
+            rows=result.rows, malformed=result.malformed, cache=result.cache, body=body
+        )
+
+    async def station_status(self, station: Station) -> dict[str, object]:
+        """Last-sync bookkeeping for the stations catalogue (FR-21)."""
+        last = await self._repository.last_sync(station)
+        if last is None:
+            return {"last_sync_utc": None, "cached_windows": 0}
+        return {
+            "last_sync_utc": last.fetched_at_utc.isoformat(),
+            "last_window_utc": [
+                last.window_start_utc.isoformat(),
+                last.window_end_utc.isoformat(),
+            ],
+        }
 
     # ------------------------------------------------------------------ #
     # background incremental sync (FR-18)                                #

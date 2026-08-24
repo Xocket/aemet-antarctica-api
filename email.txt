@@ -1,0 +1,23 @@
+From
+Stored with zero-access encryptionPablo Huber García<pablo.huber@inima.com>
+InboxAug 19Wednesday, August 19th, 2026 at 5:15 PM
+Todaniel.bostan@proton.me,Fernando Odriozola Reis
+
+Buenas tardes Daniel,
+
+Junto con agradecer tu tiempo en la entrevista el día de hoy, y según te comentamos, nos gustaría evaluar tus habilidades con un caso. Este busca evaluar tus habilidades como Software developer. Puedes apoyarte en IA (lo promovemos) para que te ayude en su desarrollo. Justifica toda decisión y documenta muy bien el proyecto por favor.
+
+El entregable debe ser en Inglés. Idealmente un link al repositorio con el código. Nos lo envías en respuesta a este correo, por favor.
+
+El plazo normal es de 1 semana. Si no puedes por alguna razón en específico nos avisas y revisamos la fecha de entrega!
+
+Sobre la tecnología, aunque en el caso se menciona Python y otras restricciones, como te comenté en la entrevista puedes usar Node.js u otro stack que te acomode. Justifica tus decisiones.
+
+Si tienes alguna duda no dudes en escribirme!
+
+
+Saludos,
+
+
+
+

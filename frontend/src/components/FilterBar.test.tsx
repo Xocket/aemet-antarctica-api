@@ -33,7 +33,7 @@ describe("FilterBar", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByTestId("station-selector")).toBeInTheDocument();
+    expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
     expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Run Timeseries Query/i })).toBeInTheDocument();
   });

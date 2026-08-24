@@ -237,136 +237,281 @@ body {
 }
 
 /* ========================================================================= */
-/* STATION SELECTOR CARDS                                                    */
 /* ========================================================================= */
-.station-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: var(--space-3);
-}
-
-.station-select-card {
+/* POLAR GEOGRAPHIC MAP (GSHHG 10M + POLAR STEREOGRAPHIC)                   */
+/* ========================================================================= */
+.polar-map-container {
   background-color: var(--color-bg-base);
-  border: 2px solid var(--color-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-4);
-  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
 }
 
-.station-select-card:hover {
-  border-color: var(--color-text-muted);
-  background-color: var(--color-bg-hover);
+.polar-map-container.minimized .polar-map-svg-wrap {
+  display: none;
 }
 
-.station-select-card.selected {
-  border-color: var(--color-accent);
-  background-color: var(--color-accent-subtle);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.15);
-}
-
-.station-card-top {
+.polar-map-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.station-badge-group {
+.map-title-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.station-radio-indicator {
-  width: 10px;
-  height: 10px;
+.radar-status-dot {
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background-color: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
+  background-color: var(--color-accent);
+  box-shadow: 0 0 8px var(--color-accent);
+  animation: radarPulse 2s infinite ease-in-out;
 }
 
-.gdc-indicator {
-  background-color: #f97316;
-  box-shadow: 0 0 6px #f97316;
+@keyframes radarPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
 }
 
-.station-id-tag {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  color: var(--color-text-muted);
-}
-
-.station-active-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-accent);
-}
-
-.volcanic-badge {
-  color: #f97316;
-}
-
-.station-card-title {
-  font-size: 14px;
+.map-title-text {
+  font-size: 12px;
   font-weight: 700;
   color: var(--color-text-primary);
 }
 
-.station-card-operator {
-  font-size: 11px;
+.map-proj-badge {
+  font-size: 10px;
+  font-family: var(--font-mono);
   color: var(--color-text-muted);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
 }
 
-.station-card-meta-row {
+.map-toggle-collapse-btn {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.map-toggle-collapse-btn:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-hover);
+}
+
+.polar-map-svg-wrap {
+  width: 100%;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.polar-geographic-svg {
+  width: 100%;
+  height: 220px;
+  display: block;
+}
+
+.ocean-bg {
+  fill: var(--color-bg-surface);
+}
+
+.graticule-grid-line {
+  fill: none;
+  stroke: var(--color-border-subtle);
+  stroke-width: 0.8;
+  stroke-dasharray: 4 4;
+}
+
+.grid-label {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  fill: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+.strait-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  fill: var(--color-text-muted);
+  opacity: 0.25;
+}
+
+/* Islands Polygon Styling */
+.island-polygon {
+  fill: var(--color-bg-elevated);
+  stroke: var(--color-text-muted);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  transition: fill var(--transition-fast);
+}
+
+.island-polygon:hover {
+  fill: var(--color-bg-subtle);
+}
+
+/* Station Markers */
+.station-geo-marker {
+  transition: transform var(--transition-fast);
+}
+
+.marker-radar-ring {
+  fill: none;
+  stroke-width: 1.5;
+  animation: markerRingPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  transform-origin: center;
+}
+
+@keyframes markerRingPing {
+  75%, 100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.marker-core {
+  transition: r var(--transition-fast);
+}
+
+.station-geo-marker:hover .marker-core {
+  r: 7;
+}
+
+.station-map-label {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+
+.jci-text {
+  fill: #38bdf8;
+}
+
+.gdc-text {
+  fill: #f97316;
+}
+
+/* Footer Station Cards */
+.map-station-footer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-3);
+}
+
+.station-quick-card {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.station-quick-card:hover {
+  border-color: var(--color-text-muted);
+  background-color: var(--color-bg-hover);
+}
+
+.station-quick-card.selected {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-subtle);
+}
+
+.quick-card-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.quick-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.jci-dot {
+  background-color: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.gdc-dot {
+  background-color: #f97316;
+  box-shadow: 0 0 6px #f97316;
+}
+
+.quick-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quick-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.quick-wmo {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  background-color: var(--color-bg-base);
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+}
+
+.quick-meta {
   font-size: 11px;
   color: var(--color-text-secondary);
-  border-top: 1px solid var(--color-border-subtle);
-  padding-top: var(--space-2);
-  margin-top: 2px;
 }
 
-.station-card-links {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: 4px;
-}
-
-.station-link-btn {
+.quick-wiki-link {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 3px;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 8px;
+  padding: 3px 8px;
   border-radius: var(--radius-xs);
-  background-color: var(--color-bg-surface);
+  background-color: var(--color-bg-base);
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
   text-decoration: none;
   transition: all var(--transition-fast);
 }
 
-.station-link-btn:hover {
+.quick-wiki-link:hover {
   background-color: var(--color-accent-subtle);
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
 
-.station-link-btn.subtle {
-  color: var(--color-text-muted);
-}
-
-.link-arrow {
+.arrow {
   font-size: 10px;
   opacity: 0.7;
 }

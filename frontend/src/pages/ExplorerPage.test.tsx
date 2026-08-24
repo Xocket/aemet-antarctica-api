@@ -88,7 +88,7 @@ describe("ExplorerPage", () => {
     );
 
     // Station selector and date picker are present
-    expect(screen.getByTestId("station-selector")).toBeInTheDocument();
+    expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
     expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
 
     // Press Run Timeseries Query to arm the request.

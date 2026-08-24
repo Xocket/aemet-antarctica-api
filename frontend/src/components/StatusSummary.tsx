@@ -139,7 +139,7 @@ export function StatusSummary({
               {stationDetail ? (
                 <div className="detail-item">
                   <span className="detail-key">Geographic Coordinates:</span>
-                  <span className="detail-val">{stationDetail.coordinates.lat}, {stationDetail.coordinates.lon} ({stationDetail.elevation})</span>
+                  <span className="detail-val">{stationDetail.coordinatesDisplay} ({stationDetail.elevation} m)</span>
                 </div>
               ) : null}
             </div>

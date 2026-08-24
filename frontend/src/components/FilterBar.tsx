@@ -1,10 +1,10 @@
-/** Scientific Query Filter Bar with station cards, modern date range picker, and type chips. */
+/** Scientific Query Filter Bar with interactive PolarMap, modern date picker, and type chips. */
 
 import React from "react";
 
 import type { Aggregation, Metric, QueryFilters } from "../types/api";
 import { ModernDateRangePicker } from "./ModernDateRangePicker";
-import { StationSelector } from "./StationSelector";
+import { PolarMap } from "./PolarMap";
 import { TimezoneCombobox } from "./TimezoneCombobox";
 import { TypeChips } from "./TypeChips";
 
@@ -39,12 +39,9 @@ export function FilterBar({
 
   return (
     <form className="filter-card" onSubmit={handleSubmit} data-testid="filter-bar">
-      {/* 1. Station Selector Cards */}
+      {/* 1. Interactive Geographic Map of South Shetland Islands (GSHHG Shorelines) */}
       <div className="filter-section">
-        <label className="field-label" style={{ marginBottom: 8 }}>
-          Meteorological Polar Station
-        </label>
-        <StationSelector
+        <PolarMap
           selectedStation={filters.station}
           onSelectStation={(stationSlug) => onChange({ ...filters, station: stationSlug })}
           disabled={loading}
@@ -53,6 +50,9 @@ export function FilterBar({
 
       {/* 2. Modern Slide-Down Date Range Picker */}
       <div className="filter-section">
+        <label className="field-label" style={{ marginBottom: 6 }}>
+          Time Window
+        </label>
         <ModernDateRangePicker
           start={filters.start}
           end={filters.end}

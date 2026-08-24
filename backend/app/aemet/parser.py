@@ -21,6 +21,7 @@ Rules:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -40,18 +41,25 @@ class ParseResult:
 
 
 def parse_float(value: Any) -> float | None:
-    """Best-effort float conversion; missing/unparseable → ``None``."""
+    """Best-effort float conversion; missing/unparseable → ``None``.
+
+    Handles the shapes observed in the live API: JSON numbers, numeric
+    strings (decimal comma tolerated), and the string ``"NaN"`` which AEMET
+    uses for missing values — must become ``None``, never ``float("nan")``.
+    """
     if value is None:
         return None
     if isinstance(value, int | float):
-        return float(value)
-    text = value.strip() if isinstance(value, str) else str(value).strip()
-    if not text:
-        return None
-    try:
-        return float(text.replace(",", "."))
-    except ValueError:
-        return None
+        result = float(value)
+    else:
+        text = value.strip() if isinstance(value, str) else str(value).strip()
+        if not text or text.lower() == "nan":
+            return None
+        try:
+            result = float(text.replace(",", "."))
+        except ValueError:
+            return None
+    return None if math.isnan(result) else result
 
 
 def parse_fhora(value: Any, source_tz: ZoneInfo) -> datetime | None:

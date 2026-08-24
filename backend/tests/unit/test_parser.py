@@ -31,6 +31,14 @@ class TestParseFloat:
         assert parse_float(3) == 3.0
         assert parse_float(2.5) == 2.5
 
+    def test_nan_string_is_missing(self) -> None:
+        # Observed in the live API: absent values arrive as the string "NaN".
+        assert parse_float("NaN") is None
+        assert parse_float("nan") is None
+
+    def test_float_nan_is_missing(self) -> None:
+        assert parse_float(float("nan")) is None
+
 
 class TestParseFhora:
     def test_naive_utc(self) -> None:

@@ -14,7 +14,7 @@ import {
 
 import { useSettings } from "../context/SettingsContext";
 import type { Metric, Row } from "../types/api";
-import type { TimeFormat } from "../types/settings";
+import type { DecimalPrecision, TimeFormat } from "../types/settings";
 import {
   formatDateTime,
   formatMetric,
@@ -103,7 +103,7 @@ function calculateDomain(rows: Row[], metric: Metric): [number, number] {
   ];
 }
 
-function calculateStats(rows: Row[], metric: Metric, precision = 1) {
+function calculateStats(rows: Row[], metric: Metric, precision: DecimalPrecision = 1) {
   const values = rows
     .map((r) => r[metric])
     .filter((v): v is number => v !== null && v !== undefined && !Number.isNaN(v));
@@ -117,9 +117,9 @@ function calculateStats(rows: Row[], metric: Metric, precision = 1) {
   const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
 
   return {
-    min: formatMetric(min, metric, precision as never),
-    max: formatMetric(max, metric, precision as never),
-    avg: formatMetric(avg, metric, precision as never),
+    min: formatMetric(min, metric, precision),
+    max: formatMetric(max, metric, precision),
+    avg: formatMetric(avg, metric, precision),
   };
 }
 

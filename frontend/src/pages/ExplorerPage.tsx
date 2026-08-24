@@ -3,26 +3,27 @@
  * A single, cohesive, data-dense scientific workspace.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AnalysisToolbar } from "../components/AnalysisToolbar";
 import { DataTable } from "../components/DataTable";
 import { DownloadSplitButton } from "../components/DownloadSplitButton";
+import { FeasibilityPanel } from "../components/FeasibilityPanel";
 import { Header } from "../components/Header";
 import { IconAlertTriangle, IconInfo, IconWind } from "../components/Icons";
 import { LocationMapModal } from "../components/LocationMapModal";
 import { MetricCharts } from "../components/MetricCharts";
+import { QueryProgressBar } from "../components/QueryProgressBar";
 import { SettingsDrawer } from "../components/SettingsDrawer";
 import { TelemetrySummaryStrip } from "../components/TelemetrySummaryStrip";
 import { useSettings } from "../context/SettingsContext";
-import { useObservations } from "../hooks/useApi";
-import type { QueryFilters } from "../types/api";
+import { useObservationsStream } from "../hooks/useObservationsStream";
+import type { Metric, QueryFilters, Row } from "../types/api";
 
 export function ExplorerPage() {
   const { settings } = useSettings();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
-  const [queryDurationMs, setQueryDurationMs] = useState<number | null>(null);
 
   // Default initial query filters
   const initialFilters = useMemo<QueryFilters>(
@@ -40,27 +41,20 @@ export function ExplorerPage() {
   const [filters, setFilters] = useState<QueryFilters>(initialFilters);
   const [armedFilters, setArmedFilters] = useState<QueryFilters | null>(null);
 
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const queryStartTimestampRef = useRef<number | null>(null);
-
-  // Observations query (armed on mount / user click)
-  const observationsQuery = useObservations(
-    armedFilters ?? filters,
-    armedFilters !== null,
-  );
+  const {
+    state: streamState,
+    run: runQuery,
+    cancel: cancelQuery,
+  } = useObservationsStream();
 
   const handleRunQuery = useCallback(() => {
-    queryStartTimestampRef.current = performance.now();
-    setQueryDurationMs(null);
     setArmedFilters({ ...filters });
-  }, [filters]);
+    void runQuery(filters);
+  }, [filters, runQuery]);
 
   const handleCancelQuery = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    setArmedFilters(null);
-  }, []);
+    cancelQuery();
+  }, [cancelQuery]);
 
   // Global Keyboard Shortcut: Ctrl+Enter / Cmd+Enter to Fetch Data
   useEffect(() => {
@@ -77,19 +71,22 @@ export function ExplorerPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleRunQuery, isSettingsOpen]);
 
-  // Compute duration once data arrives
-  const response = observationsQuery.data;
-  const isFetching = observationsQuery.isFetching;
-  const isError = observationsQuery.isError;
-  const error = observationsQuery.error;
+  const { status, response, previewRows, progress, error, queryDurationMs, isStreaming } =
+    streamState;
+  const isFetching = status === "loading";
+  const isError = status === "error";
 
-  useMemo(() => {
-    if (response && queryStartTimestampRef.current !== null) {
-      const elapsed = Math.round(performance.now() - queryStartTimestampRef.current);
-      setQueryDurationMs(elapsed);
-      queryStartTimestampRef.current = null;
-    }
-  }, [response]);
+  // While streaming a raw (aggregation=none) query, show the rows that have
+  // already arrived instead of an empty shell.
+  const livePreviewActive = isFetching && isStreaming && armedFilters?.aggregation === "none";
+  const effectiveRows: Row[] = response?.data ?? (livePreviewActive ? previewRows : []);
+  const effectiveTypes: Metric[] =
+    response?.meta.types ??
+    (armedFilters && armedFilters.types.length > 0
+      ? armedFilters.types
+      : ["temperature", "pressure", "speed"]);
+  const effectiveAggregation = response?.meta.aggregation ?? armedFilters?.aggregation ?? "none";
+  const recordsSoFar = progress?.records_so_far ?? previewRows.length;
 
   return (
     <div className="scientific-portal-layout">
@@ -125,6 +122,11 @@ export function ExplorerPage() {
         onOpenMap={() => setIsMapModalOpen(true)}
       />
 
+      {/* 2.5 Full-width query progress rail (streaming queries only) */}
+      {isFetching && isStreaming ? (
+        <QueryProgressBar progress={progress} recordsSoFar={recordsSoFar} />
+      ) : null}
+
       {/* 3. Dominant Telemetry Workstation */}
       <main className="dominant-telemetry-surface" aria-label="Antarctic Telemetry Workspace">
         {/* Error Alert Banner */}
@@ -132,38 +134,52 @@ export function ExplorerPage() {
           <div className="telemetry-error-banner" role="alert">
             <IconAlertTriangle size={18} className="error-icon" />
             <div className="error-content">
-              <strong>Query Execution Failed:</strong> {error?.message || "An unexpected error occurred while communicating with the AEMET API."}
+              <strong>Query Execution Failed:</strong>{" "}
+              {error?.message ||
+                "An unexpected error occurred while communicating with the AEMET API."}
             </div>
-            <button
-              type="button"
-              className="error-retry-btn"
-              onClick={handleRunQuery}
-            >
+            <button type="button" className="error-retry-btn" onClick={handleRunQuery}>
               Retry
             </button>
           </div>
         ) : null}
 
+        {/* Cancelled state */}
+        {status === "cancelled" ? (
+          <div className="telemetry-empty-surface" data-testid="state-cancelled">
+            <IconInfo size={32} />
+            <h2 className="empty-heading">Query Cancelled</h2>
+            <p className="empty-explanation">
+              The request was aborted before completion. Fetched chunks remain cached —
+              retrying will resume from where the cache left off.
+            </p>
+          </div>
+        ) : null}
+
         {/* Idle Prompt State */}
-        {!response && !isFetching && armedFilters === null ? (
+        {status === "idle" && !armedFilters ? (
           <div className="telemetry-empty-surface" data-testid="state-idle">
             <div className="empty-watermark-icon">
               <IconWind size={36} />
             </div>
             <h2 className="empty-heading">Ready for Telemetry Query</h2>
             <p className="empty-explanation">
-              Select your station and observation period above, then click <strong>Fetch Data</strong> to stream continuous records.
+              Select your station and observation period above, then click{" "}
+              <strong>Fetch Data</strong> to stream continuous records. Windows longer
+              than a month stream with live progress.
             </p>
           </div>
         ) : null}
 
-        {/* Loading Progress State */}
-        {isFetching && !response ? (
+        {/* Loading Progress State (no preview rows yet) */}
+        {isFetching && effectiveRows.length === 0 ? (
           <div className="telemetry-empty-surface" data-testid="state-loading">
             <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3 }} />
             <h2 className="empty-heading">Streaming Antarctic Observations…</h2>
             <p className="empty-explanation">
-              Aggregating calibrated 10-minute records from AEMET OpenData.
+              {isStreaming
+                ? "Fetching the window from AEMET in monthly chunks — progress shown above."
+                : "Aggregating calibrated 10-minute records from AEMET OpenData."}
             </p>
             <button
               type="button"
@@ -177,54 +193,82 @@ export function ExplorerPage() {
         ) : null}
 
         {/* Active Telemetry Data Presentation */}
-        {response ? (
+        {(response ?? livePreviewActive) ? (
           <div className="telemetry-data-workspace">
-            {/* Factual Summary Strip */}
-            <TelemetrySummaryStrip
-              meta={response.meta}
-              rows={response.data}
-              queryDurationMs={queryDurationMs}
-            />
+            {/* Factual Summary Strip (final response only) */}
+            {response ? (
+              <TelemetrySummaryStrip
+                meta={response.meta}
+                rows={response.data}
+                queryDurationMs={queryDurationMs}
+              />
+            ) : (
+              <div className="telemetry-preview-note font-tabular" data-testid="preview-note">
+                Live preview — {recordsSoFar.toLocaleString("en-GB")} records received so far
+                {progress ? ` · day ${progress.days_done} of ${progress.days_total}` : ""}
+              </div>
+            )}
 
-            {/* Zero Records Case */}
-            {response.data.length === 0 ? (
+            {/* Zero Records Case (final response only) */}
+            {response && response.data.length === 0 ? (
               <div className="telemetry-empty-surface" data-testid="state-empty">
                 <IconInfo size={32} />
                 <h2 className="empty-heading">No Observations in Query Window</h2>
                 <p className="empty-explanation">
-                  No telemetry records exist for the selected time window. Adjust your dates or try another station.
+                  No telemetry records exist for the selected time window. Adjust your
+                  dates or try another station.
                 </p>
               </div>
             ) : (
               <>
                 {/* Dominant Multi-Variable Timeseries Visualization */}
-                <section className="chart-visualization-section" aria-label="Timeseries Telemetry Graphs">
-                  <MetricCharts rows={response.data} types={response.meta.types} />
-                </section>
+                {effectiveRows.length > 0 ? (
+                  <section
+                    className="chart-visualization-section"
+                    aria-label="Timeseries Telemetry Graphs"
+                  >
+                    <MetricCharts rows={effectiveRows} types={effectiveTypes} />
+                  </section>
+                ) : null}
+
+                {/* Wind Energy Feasibility Assessment (final response only) */}
+                {response && response.data.length > 0 ? (
+                  <FeasibilityPanel
+                    rows={response.data}
+                    stationLabel={response.meta.station_label}
+                  />
+                ) : null}
 
                 {/* Calibrated Tabular Data & Export Section */}
-                <section className="tabular-records-section" aria-label="Calibrated Records Table">
-                  <div className="table-toolbar-header">
-                    <div className="table-heading-group">
-                      <h3 className="table-heading-title">Observation Log</h3>
-                      <span className="table-count-badge font-tabular">
-                        {response.data.length} {response.meta.aggregation === "none" ? "records" : "aggregated buckets"}
-                      </span>
+                {effectiveRows.length > 0 ? (
+                  <section
+                    className="tabular-records-section"
+                    aria-label="Calibrated Records Table"
+                  >
+                    <div className="table-toolbar-header">
+                      <div className="table-heading-group">
+                        <h3 className="table-heading-title">Observation Log</h3>
+                        <span className="table-count-badge font-tabular">
+                          {effectiveRows.length}{" "}
+                          {effectiveAggregation === "none" ? "records" : "aggregated buckets"}
+                          {livePreviewActive ? " (streaming…)" : ""}
+                        </span>
+                      </div>
+
+                      {armedFilters && !livePreviewActive ? (
+                        <div className="table-export-actions">
+                          <DownloadSplitButton filters={armedFilters} />
+                        </div>
+                      ) : null}
                     </div>
 
-                    {armedFilters ? (
-                      <div className="table-export-actions">
-                        <DownloadSplitButton filters={armedFilters} />
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <DataTable
-                    rows={response.data}
-                    aggregation={response.meta.aggregation}
-                    types={response.meta.types}
-                  />
-                </section>
+                    <DataTable
+                      rows={effectiveRows}
+                      aggregation={effectiveAggregation}
+                      types={effectiveTypes}
+                    />
+                  </section>
+                ) : null}
               </>
             )}
           </div>
@@ -234,7 +278,10 @@ export function ExplorerPage() {
       {/* Global Technical Footer */}
       <footer className="global-app-footer" role="contentinfo">
         <div className="footer-left">
-          <span>Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic Program (CSIC &amp; Ejército de Tierra)</span>
+          <span>
+            Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic
+            Program (CSIC &amp; Ejército de Tierra)
+          </span>
         </div>
         <div className="footer-right font-tabular">
           <span>SQLite WAL Cache Architecture · Synchronized Latency</span>

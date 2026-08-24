@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { Row } from "../types/api";
 import { formatMetric } from "../utils/formatters";
+import { IconWind } from "./Icons";
 
 interface FeasibilityPanelProps {
   rows: Row[];
@@ -34,9 +35,16 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
     const avgTemp = temps.length > 0 ? temps.reduce((a, b) => a + b, 0) / temps.length : 0;
     const avgPres = pressures.length > 0 ? pressures.reduce((a, b) => a + b, 0) / pressures.length : 990;
 
-    // Wind power density index proportional to v^3 (0.5 * rho * v^3 approx with standard air rho 1.25 kg/m3)
+    // Air density from the ideal gas law using measured station conditions.
     const rhoApprox = (avgPres * 100) / (287.05 * (avgTemp + 273.15));
-    const powerDensity = 0.5 * rhoApprox * Math.pow(avgSpeed, 3);
+
+    // Mean wind power density: average of the instantaneous densities
+    // 0.5·ρ·v³ over the samples — NOT 0.5·ρ·(mean v)³, which understates
+    // the energy flux (Jensen's inequality: E[v³] ≥ (E[v])³).
+    const powerDensity =
+      speeds.length > 0
+        ? speeds.reduce((sum, v) => sum + 0.5 * rhoApprox * v ** 3, 0) / speeds.length
+        : 0;
 
     // Percentage of sub-zero operation
     const subZeroCount = temps.filter((t) => t < 0).length;
@@ -65,7 +73,7 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
     <div className="feasibility-card" data-testid="feasibility-panel">
       <div className="feasibility-header">
         <div className="feasibility-title-row">
-          <span className="turbine-icon">💨</span>
+          <IconWind size={22} className="turbine-icon-svg" />
           <div>
             <h3 className="feasibility-title">Wind Energy Generation Feasibility Assessment</h3>
             <p className="feasibility-subtitle">
@@ -86,13 +94,13 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
             {formatMetric(stats.avgSpeed, "speed", 2)} <small>m/s</small>
           </span>
           <span className="feasibility-metric-sub">
-            Peak Gust Recorded: <strong>{formatMetric(stats.maxSpeed, "speed", 1)} m/s</strong>
+            Max 10-min Mean Wind: <strong>{formatMetric(stats.maxSpeed, "speed", 1)} m/s</strong>
           </span>
         </div>
 
         {/* Metric 2: Estimated Power Density */}
         <div className="feasibility-metric">
-          <span className="feasibility-metric-label">ESTIMATED POWER DENSITY</span>
+          <span className="feasibility-metric-label">MEAN POWER DENSITY</span>
           <span className="feasibility-metric-val font-tabular">
             {stats.powerDensity.toFixed(0)} <small>W/m²</small>
           </span>

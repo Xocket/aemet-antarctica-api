@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useSettings } from "../context/SettingsContext";
 import type { Aggregation } from "../types/api";
 import { DEFAULT_SETTINGS, type DecimalPrecision, type Theme, type TimeFormat } from "../types/settings";
+import { LogsPanel } from "./LogsPanel";
 import { IconMoon, IconSun, IconX } from "./Icons";
 
 interface SettingsDrawerProps {
@@ -168,6 +169,9 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               <option value="monthly">Monthly Mean</option>
             </select>
           </section>
+
+          {/* Operations: service log tail (R4) */}
+          <LogsPanel active={isOpen} />
 
           {/* Product Guide & Technical Documentation */}
           <section className="setting-group drawer-docs-section">

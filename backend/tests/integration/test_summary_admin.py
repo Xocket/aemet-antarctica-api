@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -124,3 +125,35 @@ async def test_admin_sync_rejects_bad_token(
     )
     response = await client.post("/api/v1/admin/sync", headers={"Authorization": "Bearer nope"})
     assert response.status_code == 401
+
+
+@respx.mock
+async def test_admin_logs_tails_ring_buffer(client: AsyncClient[None, None]) -> None:
+    # Generate activity first: a fresh app instance starts with an empty tail.
+    logging.getLogger("aemet.test-probe").info("probe-info-entry")
+    response = await client.get("/api/v1/admin/logs?limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] >= 1
+    record = body["records"][-1]
+    assert set(record.keys()) == {"timestamp", "level", "logger", "message", "request_id"}
+    assert any("probe-info-entry" in entry["message"] for entry in body["records"])
+
+
+@respx.mock
+async def test_admin_logs_level_filter(client: AsyncClient[None, None]) -> None:
+    logging.getLogger("aemet.test-probe").error("probe-error-entry")
+    response = await client.get("/api/v1/admin/logs?level=ERROR&limit=100")
+    body = response.json()
+    assert body["count"] >= 1
+    assert all(entry["level"] in ("ERROR", "CRITICAL") for entry in body["records"])
+    assert any("probe-error-entry" in entry["message"] for entry in body["records"])
+
+
+@respx.mock
+async def test_admin_logs_csv_download(client: AsyncClient[None, None]) -> None:
+    response = await client.get("/api/v1/admin/logs?format=csv&limit=10")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    lines = response.text.strip().splitlines()
+    assert lines[0] == "timestamp,level,logger,message,request_id"

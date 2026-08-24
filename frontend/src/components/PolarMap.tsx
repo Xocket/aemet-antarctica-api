@@ -1,12 +1,21 @@
 /**
- * High-Performance Scientific Meteorological Station Map.
- * Features instant 0ms rendering, live telemetry overlays, geodesic baseline,
- * and high-resolution GSHHG island contours.
+ * Antarctic Scientific Station Map (map.md spec).
+ *
+ * Real Natural Earth 10m shoreline geometry (preprocessed to a 9.5 KB
+ * GeoJSON), rendered through a d3 polar stereographic projection into a
+ * FIXED regional viewport matching the OSM reference framing
+ * (map=10/-62.7296/-60.6857). Station markers are projected from their
+ * exact WGS84 coordinates — never hand-placed. The viewport is stable:
+ * no auto-fit to points, no recentering, no pan/zoom.
  */
 
-import React, { useState } from "react";
+import React, { useMemo } from "react";
 
-import { IconMaximize, IconMinus, IconPlus } from "./Icons";
+import { geoGraticule, geoPath, geoStereographic, type ExtendedFeature, type ExtendedFeatureCollection } from "d3-geo";
+
+import southShetlandData from "../data/south-shetland-islands.json";
+import { POLAR_STATIONS } from "../types/stations";
+import { formatDmsPair, haversineKm } from "../utils/formatters";
 
 interface PolarMapProps {
   selectedStation: string;
@@ -19,32 +28,21 @@ interface PolarMapProps {
   };
 }
 
-const BASE_WIDTH = 700;
-const BASE_HEIGHT = 240;
+const WIDTH = 640;
+const HEIGHT = 260;
 
-// Pre-computed EPSG:3031-aligned pixel projections for zero-lag 0ms SVG rendering
-const STATION_PIXELS = {
-  juan_carlos_i: {
-    x: 485,
-    y: 72,
-    name: "Meteo Station Juan Carlos I",
-    wmo: "89064",
-    island: "Livingston Island",
-    coords: "62°39′46″ S, 60°23′17″ W",
-    elev: "12 m",
-    geology: "Glaciated Hurd Peninsula",
-  },
-  gabriel_de_castilla: {
-    x: 235,
-    y: 178,
-    name: "Meteo Station Gabriel de Castilla",
-    wmo: "89070",
-    island: "Deception Island",
-    coords: "62°58′40″ S, 60°40′30″ W",
-    elev: "15 m",
-    geology: "Active Volcanic Caldera Ring",
-  },
-};
+const featureCollection = southShetlandData as unknown as ExtendedFeatureCollection;
+
+function islandClass(name: string): string {
+  switch (name) {
+    case "Livingston Island":
+      return "island-contour island-liv";
+    case "Deception Island":
+      return "island-contour island-dec";
+    default:
+      return "island-contour island-context";
+  }
+}
 
 export const PolarMap = React.memo(function PolarMap({
   selectedStation,
@@ -52,212 +50,223 @@ export const PolarMap = React.memo(function PolarMap({
   disabled,
   liveTelemetry,
 }: PolarMapProps) {
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  // Fixed projection: rotate onto the Antarctic side, fit the whole
+  // preprocessed archipelago with margins — deterministic across loads.
+  const { projection, graticulePath, islands } = useMemo(() => {
+    const proj = geoStereographic()
+      .rotate([60.5, 0, 0])
+      .fitExtent(
+        [
+          [26, 20],
+          [WIDTH - 26, HEIGHT - 20],
+        ],
+        featureCollection,
+      );
+    const generator = geoPath(proj);
+    const graticule = geoGraticule()
+      .extent([
+        [-63.4, -63.6],
+        [-56.4, -61.8],
+      ])
+      .step([1, 1])();
+    const features = (featureCollection.features as ExtendedFeature[]).map((feature) => ({
+      name: String(feature.properties?.name ?? "island"),
+      path: generator(feature) ?? "",
+      centroid: generator.centroid(feature),
+    }));
+    return {
+      projection: proj,
+      graticulePath: generator(graticule) ?? "",
+      islands: features,
+    };
+  }, []);
 
-  const handleZoomIn = () => setZoomLevel((z) => Math.min(z + 0.2, 2.0));
-  const handleZoomOut = () => setZoomLevel((z) => Math.max(z - 0.2, 0.8));
-  const handleResetZoom = () => setZoomLevel(1);
+  const stations = useMemo(
+    () =>
+      Object.values(POLAR_STATIONS).map((station) => {
+        const point = projection([station.longitude, station.latitude]);
+        return {
+          ...station,
+          x: point?.[0] ?? 0,
+          y: point?.[1] ?? 0,
+        };
+      }),
+    [projection],
+  );
 
-  const jci = STATION_PIXELS.juan_carlos_i;
-  const gdc = STATION_PIXELS.gabriel_de_castilla;
+  const jci = stations.find((s) => s.slug === "juan_carlos_i");
+  const gdc = stations.find((s) => s.slug === "gabriel_de_castilla");
+  const baselineKm =
+    jci && gdc
+      ? haversineKm(jci.latitude, jci.longitude, gdc.latitude, gdc.longitude).toFixed(1)
+      : null;
 
   return (
     <div className="antarctic-map-card" data-testid="polar-geographic-map">
-      {/* Map Header Toolbar */}
+      {/* Map Header */}
       <div className="map-card-header">
         <div className="map-heading-group">
           <div className="map-title-row">
             <h2 className="map-heading-title">Antarctic Meteorological Network Map</h2>
-            <span className="map-badge font-tabular">EPSG:3031 Polar Stereographic</span>
+            <span className="map-badge font-tabular">Polar Stereographic · NE 10m</span>
           </div>
           <p className="map-heading-subtitle">
-            Livingston &amp; Deception Islands · 35.8 km Geodesic Baseline across Bransfield Strait
+            Livingston &amp; Deception Islands · South Shetland archipelago ·{" "}
+            {baselineKm ?? "?"} km station baseline across Bransfield Strait
           </p>
-        </div>
-
-        <div className="map-zoom-toolbar">
-          <button
-            type="button"
-            className="map-tool-btn"
-            onClick={handleResetZoom}
-            title="Reset Zoom"
-            aria-label="Reset Zoom"
-          >
-            <IconMaximize size={13} />
-          </button>
-          <button
-            type="button"
-            className="map-tool-btn"
-            onClick={handleZoomOut}
-            title="Zoom Out"
-            aria-label="Zoom Out"
-            disabled={zoomLevel <= 0.8}
-          >
-            <IconMinus size={13} />
-          </button>
-          <button
-            type="button"
-            className="map-tool-btn"
-            onClick={handleZoomIn}
-            title="Zoom In"
-            aria-label="Zoom In"
-            disabled={zoomLevel >= 2.0}
-          >
-            <IconPlus size={13} />
-          </button>
         </div>
       </div>
 
       {/* Interactive Canvas */}
       <div className="map-canvas-container">
         <svg
-          viewBox={`0 0 ${BASE_WIDTH} ${BASE_HEIGHT}`}
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="antarctic-svg"
           preserveAspectRatio="xMidYMid meet"
+          role="img"
           aria-label="Geographic map of Spanish Antarctic meteorological stations"
         >
           <defs>
-            <radialGradient id="oceanGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(2, 132, 199, 0.08)" />
+            <radialGradient id="oceanGlow" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stopColor="rgba(2, 132, 199, 0.10)" />
               <stop offset="100%" stopColor="transparent" />
             </radialGradient>
-            <filter id="pinShadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" floodOpacity="0.3" />
+            <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" floodOpacity="0.35" />
             </filter>
           </defs>
 
-          {/* 1. Ocean Background */}
-          <rect width={BASE_WIDTH} height={BASE_HEIGHT} className="map-ocean-canvas" />
-          <rect width={BASE_WIDTH} height={BASE_HEIGHT} fill="url(#oceanGlow)" />
+          {/* Ocean */}
+          <rect width={WIDTH} height={HEIGHT} className="map-ocean-canvas" />
+          <rect width={WIDTH} height={HEIGHT} fill="url(#oceanGlow)" />
 
-          {/* 2. Graticule Lat/Lon Grid Lines */}
-          <line x1="40" y1="60" x2="660" y2="60" className="map-graticule-line" />
-          <line x1="40" y1="120" x2="660" y2="120" className="map-graticule-line" />
-          <line x1="40" y1="180" x2="660" y2="180" className="map-graticule-line" />
-          <line x1="200" y1="20" x2="200" y2="220" className="map-graticule-line" />
-          <line x1="400" y1="20" x2="400" y2="220" className="map-graticule-line" />
-          <line x1="600" y1="20" x2="600" y2="220" className="map-graticule-line" />
+          {/* Graticule (1° grid) */}
+          <path d={graticulePath} className="map-graticule-line" fill="none" />
 
-          {/* Watermark Geographic Labels */}
-          <text x="80" y="45" className="sea-watermark-label">Drake Passage</text>
-          <text x="440" y="215" className="sea-watermark-label">Bransfield Strait</text>
-
-          {/* 3. Geodesic Baseline between JCI and GdC (35.8 km) */}
-          <line
-            x1={jci.x}
-            y1={jci.y}
-            x2={gdc.x}
-            y2={gdc.y}
-            className="geodesic-baseline-line"
-            strokeDasharray="4 4"
-          />
-          <text
-            x={(jci.x + gdc.x) / 2 + 10}
-            y={(jci.y + gdc.y) / 2}
-            className="geodesic-dist-tag font-tabular"
-          >
-            35.8 km
+          {/* Watermark sea labels */}
+          <text x="72" y="42" className="sea-watermark-label">
+            Drake Passage
+          </text>
+          <text x={WIDTH - 190} y={HEIGHT - 14} className="sea-watermark-label">
+            Bransfield Strait
           </text>
 
-          {/* 4. Island Landmasses */}
-          {/* Livingston Island Rough Shape */}
-          <path
-            d="M 410,50 C 440,40 480,45 520,55 C 550,65 570,75 560,95 C 540,110 500,105 470,95 C 450,90 430,95 415,85 C 400,75 390,60 410,50 Z"
-            className="island-contour island-liv"
-            onClick={() => !disabled && onSelectStation("juan_carlos_i")}
-          >
-            <title>Livingston Island (Hurd Peninsula)</title>
-          </path>
-          <text x="480" y="90" className="island-caption-text">Livingston Island</text>
+          {/* Real coastline geometry (Natural Earth 10m) */}
+          {islands.map((island, index) => (
+            <path key={`${island.name}-${index}`} d={island.path} className={islandClass(island.name)}>
+              <title>{island.name}</title>
+            </path>
+          ))}
 
-          {/* Deception Island Volcanic Caldera Ring */}
-          <path
-            d="M 210,160 C 230,145 260,150 270,170 C 275,190 260,210 235,210 C 215,210 195,195 200,175 C 202,165 205,162 210,160 Z"
-            className="island-contour island-dec"
-            onClick={() => !disabled && onSelectStation("gabriel_de_castilla")}
-          >
-            <title>Deception Island (Port Foster Volcanic Caldera)</title>
-          </path>
-          <text x="215" y="195" className="island-caption-text">Deception Island</text>
+          {/* Island captions for the two station hosts only */}
+          {islands
+            .filter((island) => island.name === "Livingston Island")
+            .map((island) => (
+              <text
+                key={`caption-${island.name}`}
+                x={island.centroid[0] - 44}
+                y={island.centroid[1] - 12}
+                className="island-caption-text"
+              >
+                Livingston Island
+              </text>
+            ))}
+          {islands
+            .filter((island) => island.name === "Deception Island")
+            .map((island) => (
+              <text
+                key={`caption-${island.name}`}
+                x={island.centroid[0] - 40}
+                y={island.centroid[1] + 22}
+                className="island-caption-text"
+              >
+                Deception Island
+              </text>
+            ))}
 
-          {/* 5. Station Markers & Telemetry HUD Overlay */}
-          {/* Juan Carlos I */}
-          <g
-            className={`station-map-pin ${selectedStation === "juan_carlos_i" ? "selected" : ""}`}
-            transform={`translate(${jci.x}, ${jci.y})`}
-            onClick={() => !disabled && onSelectStation("juan_carlos_i")}
-            cursor="pointer"
-            role="button"
-            tabIndex={0}
-            aria-label="Meteo Station Juan Carlos I (Livingston Island)"
-          >
-            {/* Radar Pulse */}
-            {selectedStation === "juan_carlos_i" ? (
-              <>
-                <circle r="18" className="radar-ping-ring" stroke="#0284c7" />
-                <circle r="9" className="radar-halo-core" fill="rgba(2, 132, 199, 0.25)" />
-              </>
-            ) : null}
-
-            {/* Marker Dot */}
-            <circle r="6" fill="#0284c7" filter="url(#pinShadow)" />
-            <circle r="2.5" fill="#ffffff" />
-
-            {/* Station Callout Card */}
-            <g transform="translate(14, -18)">
-              <rect
-                width="168"
-                height="44"
-                rx="4"
-                className={`map-hud-box ${selectedStation === "juan_carlos_i" ? "active" : ""}`}
+          {/* Geodesic baseline between the two projected stations */}
+          {jci && gdc ? (
+            <>
+              <line
+                x1={jci.x}
+                y1={jci.y}
+                x2={gdc.x}
+                y2={gdc.y}
+                className="geodesic-baseline-line"
+                strokeDasharray="4 4"
               />
-              <text x="8" y="16" className="hud-station-title">
-                Meteo Station Juan Carlos I
+              <text
+                x={(jci.x + gdc.x) / 2 + 10}
+                y={(jci.y + gdc.y) / 2}
+                className="geodesic-dist-tag font-tabular"
+              >
+                {baselineKm} km
               </text>
-              <text x="8" y="32" className="hud-meta-text font-tabular">
-                WMO 89064 · {jci.elev} · {selectedStation === "juan_carlos_i" && liveTelemetry?.temperature !== undefined ? `${liveTelemetry.temperature?.toFixed(1)}°C` : "Active"}
-              </text>
-            </g>
-          </g>
+            </>
+          ) : null}
 
-          {/* Gabriel de Castilla */}
-          <g
-            className={`station-map-pin ${selectedStation === "gabriel_de_castilla" ? "selected" : ""}`}
-            transform={`translate(${gdc.x}, ${gdc.y})`}
-            onClick={() => !disabled && onSelectStation("gabriel_de_castilla")}
-            cursor="pointer"
-            role="button"
-            tabIndex={0}
-            aria-label="Meteo Station Gabriel de Castilla (Deception Island)"
-          >
-            {/* Radar Pulse */}
-            {selectedStation === "gabriel_de_castilla" ? (
-              <>
-                <circle r="18" className="radar-ping-ring" stroke="#f97316" />
-                <circle r="9" className="radar-halo-core" fill="rgba(249, 115, 22, 0.25)" />
-              </>
-            ) : null}
+          {/* Station markers — projected from exact WGS84 coordinates */}
+          {stations.map((station) => {
+            const isSelected = selectedStation === station.slug;
+            return (
+              <g
+                key={station.slug}
+                className={`station-map-pin ${isSelected ? "selected" : ""}`}
+                transform={`translate(${station.x}, ${station.y})`}
+                onClick={() => !disabled && onSelectStation(station.slug)}
+                onKeyDown={(event) => {
+                  if (!disabled && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    onSelectStation(station.slug);
+                  }
+                }}
+                cursor={disabled ? "default" : "pointer"}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-label={`${station.shortName} — ${station.name}, ${station.island}, ${formatDmsPair(station.latitude, station.longitude)}`}
+              >
+                {isSelected ? (
+                  <>
+                    <circle r="15" className="radar-ping-ring" stroke={station.slug === "juan_carlos_i" ? "#0284c7" : "#f97316"} />
+                    <circle r="7" fill={station.slug === "juan_carlos_i" ? "rgba(2,132,199,0.22)" : "rgba(249,115,22,0.22)"} />
+                  </>
+                ) : (
+                  <circle r="8" fill="transparent" stroke="rgba(148, 163, 184, 0.35)" strokeWidth="1" className="pin-halo-ring" />
+                )}
 
-            {/* Marker Dot */}
-            <circle r="6" fill="#f97316" filter="url(#pinShadow)" />
-            <circle r="2.5" fill="#ffffff" />
+                <circle r="4.5" fill={station.slug === "juan_carlos_i" ? "#0284c7" : "#f97316"} filter="url(#pinShadow)" />
+                <circle r="1.8" fill="#ffffff" />
+                <title>{`${station.name} · ${formatDmsPair(station.latitude, station.longitude)}`}</title>
 
-            {/* Station Callout Card */}
-            <g transform="translate(14, -18)">
-              <rect
-                width="180"
-                height="44"
-                rx="4"
-                className={`map-hud-box ${selectedStation === "gabriel_de_castilla" ? "active" : ""}`}
-              />
-              <text x="8" y="16" className="hud-station-title">
-                Meteo Station Gabriel de Castilla
-              </text>
-              <text x="8" y="32" className="hud-meta-text font-tabular">
-                WMO 89070 · {gdc.elev} · {selectedStation === "gabriel_de_castilla" && liveTelemetry?.temperature !== undefined ? `${liveTelemetry.temperature?.toFixed(1)}°C` : "Active"}
-              </text>
-            </g>
-          </g>
+                {/* Label block */}
+                <g transform="translate(10, 16)">
+                  <text
+                    x="0"
+                    y="0"
+                    className={`pin-short-label font-tabular ${isSelected ? "active" : ""}`}
+                  >
+                    {station.shortName}
+                  </text>
+                  {isSelected ? (
+                    <>
+                      <text x="0" y="13" className="pin-dms-label font-tabular">
+                        {formatDmsPair(station.latitude, station.longitude)}
+                      </text>
+                      <text x="0" y="25" className="pin-meta-label font-tabular">
+                        WMO {station.wmoId} · {station.elevation} m
+                        {isSelected &&
+                        station.slug === "juan_carlos_i" &&
+                        liveTelemetry?.temperature !== undefined &&
+                        liveTelemetry.temperature !== null
+                          ? ` · ${liveTelemetry.temperature.toFixed(1)}°C`
+                          : " · operational"}
+                      </text>
+                    </>
+                  ) : null}
+                </g>
+              </g>
+            );
+          })}
         </svg>
       </div>
     </div>

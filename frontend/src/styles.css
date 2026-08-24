@@ -2318,23 +2318,7 @@ body {
   color: var(--color-text-muted);
 }
 
-.map-zoom-toolbar {
-  display: flex;
-  gap: 2px;
-}
 
-.map-tool-btn {
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--color-border);
-  background-color: var(--color-bg-surface);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
 
 .map-canvas-container {
   width: 100%;
@@ -2421,31 +2405,6 @@ body {
 @keyframes radarPing {
   0% { r: 6px; opacity: 1; }
   100% { r: 24px; opacity: 0; }
-}
-
-.map-hud-box {
-  fill: var(--color-bg-surface);
-  stroke: var(--color-border);
-  stroke-width: 1;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.08));
-  transition: all 120ms ease;
-}
-
-.map-hud-box.active {
-  stroke: var(--color-accent);
-  fill: var(--color-accent-subtle);
-}
-
-.hud-station-title {
-  font-size: 11px;
-  font-weight: 700;
-  fill: var(--color-text-primary);
-}
-
-.hud-meta-text {
-  font-size: 10px;
-  font-weight: 600;
-  fill: var(--color-text-secondary);
 }
 
 /* ========================================================================= */
@@ -2774,3 +2733,136 @@ body {
     gap: 4px;
   }
 }
+
+/* ================================================================
+   POLAR MAP — real-geometry rendering (map.md spec)
+   ================================================================ */
+.island-contour.island-context {
+  fill: rgba(30, 58, 92, 0.45);
+  stroke: rgba(148, 163, 184, 0.35);
+  stroke-width: 0.6;
+}
+
+.pin-halo-ring {
+  transition: all 180ms ease;
+}
+
+.station-map-pin:hover .pin-halo-ring {
+  stroke: rgba(226, 232, 240, 0.7);
+  r: 10;
+}
+
+.station-map-pin:focus-visible {
+  outline: none;
+}
+
+.station-map-pin:focus-visible circle:last-of-type {
+  stroke: #38bdf8;
+  stroke-width: 2;
+}
+
+.pin-short-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--color-text-muted, #94a3b8);
+  letter-spacing: 0.04em;
+}
+
+.pin-short-label.active {
+  fill: var(--color-text-primary, #e2e8f0);
+  font-size: 12px;
+}
+
+.pin-dms-label {
+  font-size: 9.5px;
+  fill: var(--color-accent, #38bdf8);
+}
+
+.pin-meta-label {
+  font-size: 9px;
+  fill: var(--color-text-muted, #94a3b8);
+}
+
+/* ================================================================
+   OPERATIONS LOG PANEL (Settings drawer)
+   ================================================================ */
+.logs-section {
+  border-top: 1px solid var(--color-border-subtle, #1e293b);
+  padding-top: 14px;
+}
+
+.logs-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.logs-level-select {
+  width: 130px;
+}
+
+.logs-download {
+  text-decoration: none;
+  text-align: center;
+}
+
+.logs-error {
+  color: #fca5a5;
+}
+
+.logs-table-wrapper {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle, #1e293b);
+  border-radius: 8px;
+}
+
+.logs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+}
+
+.logs-table th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface-raised, #101a2c);
+  color: var(--color-text-muted, #94a3b8);
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.logs-table td {
+  padding: 5px 8px;
+  border-top: 1px solid var(--color-border-subtle, #1e293b);
+  vertical-align: top;
+}
+
+.log-time {
+  white-space: nowrap;
+  color: var(--color-text-muted, #94a3b8);
+}
+
+.log-message {
+  word-break: break-word;
+  white-space: normal;
+  color: var(--color-text-primary, #e2e8f0);
+}
+
+.log-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.log-level-debug { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+.log-level-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+.log-level-warning { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+.log-level-error { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }

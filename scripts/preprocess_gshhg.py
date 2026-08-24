@@ -11,9 +11,11 @@ import json
 import os
 import urllib.request
 
-# Focused Bounding Box around Livingston and Deception Islands
-MIN_LON, MAX_LON = -61.2, -59.8
-MIN_LAT, MAX_LAT = -63.15, -62.45
+# Regional bounding box: the two station islands plus surrounding
+# archipelago context (King George, Nelson, Robert, Greenwich, Smith,
+# Snow) matching the OSM reference framing (map=10/-62.7296/-60.6857).
+MIN_LON, MAX_LON = -62.35, -56.95
+MIN_LAT, MAX_LAT = -63.3, -62.0
 
 
 def is_target_island(ring: list[list[float]]) -> bool:
@@ -26,14 +28,14 @@ def is_target_island(ring: list[list[float]]) -> bool:
     c_lon = sum(lons) / len(lons)
     c_lat = sum(lats) / len(lats)
 
-    if min(lats) < -63.3:
+    if min(lats) < -63.45 or max(lats) > -61.8:
         return False
 
     return (
         MIN_LON <= c_lon <= MAX_LON
         and MIN_LAT <= c_lat <= MAX_LAT
-        and (max(lons) - min(lons)) < 1.8
-        and (max(lats) - min(lats)) < 0.9
+        and (max(lons) - min(lons)) < 2.6
+        and (max(lats) - min(lats)) < 1.1
     )
 
 
@@ -85,9 +87,19 @@ def identify_island_name(ring: list[list[float]]) -> str:
         return "Livingston Island"
     if -60.8 <= c_lon <= -60.5 and -63.1 <= c_lat <= -62.9:
         return "Deception Island"
-    if -60.0 <= c_lon <= -59.5 and -62.6 <= c_lat <= -62.4:
+    if -59.5 <= c_lon <= -57.0 and -62.55 <= c_lat <= -61.8:
+        return "King George Island"
+    if -59.55 <= c_lon <= -58.9 and -62.45 <= c_lat <= -62.05:
+        return "Nelson Island"
+    if -60.15 <= c_lon <= -59.25 and -62.65 <= c_lat <= -62.15:
+        return "Robert Island"
+    if -60.55 <= c_lon <= -59.85 and -62.75 <= c_lat <= -62.15:
         return "Greenwich Island"
-    if -61.5 <= c_lon <= -61.0 and -62.9 <= c_lat <= -62.6:
+    if -62.95 <= c_lon <= -62.15 and -63.2 <= c_lat <= -62.75:
+        return "Smith Island"
+    if -62.75 <= c_lon <= -61.75 and -63.55 <= c_lat <= -63.05:
+        return "Low Island"
+    if -61.95 <= c_lon <= -61.15 and -63.1 <= c_lat <= -62.6:
         return "Snow Island"
     return "South Shetland Island"
 
@@ -134,7 +146,7 @@ def main() -> None:
         "bbox": [MIN_LON, MIN_LAT, MAX_LON, MAX_LAT],
         "metadata": {
             "source": "GSHHG / Natural Earth 10m Ultra-High-Res Shorelines",
-            "region": "Livingston & Deception Islands, Antarctica",
+            "region": "South Shetland Islands, Antarctica",
             "stations": {
                 "juan_carlos_i": {
                     "name": "Base Antártica Española Juan Carlos I",

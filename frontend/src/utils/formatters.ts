@@ -51,6 +51,62 @@ export function parseIsoDate(isoString: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/**
+ * Format a decimal degree as Degrees-Minutes-Seconds with hemisphere letter,
+ * e.g. -62.6630556 → "62°39′47″S". Computed from the full-precision value so
+ * displayed coordinates never drift from the underlying data.
+ */
+export function formatDms(decimal: number, isLatitude: boolean): string {
+  const hemisphere = isLatitude
+    ? decimal < 0
+      ? "S"
+      : "N"
+    : decimal < 0
+      ? "W"
+      : "E";
+  const abs = Math.abs(decimal);
+  let degrees = Math.floor(abs);
+  const minutesFloat = (abs - degrees) * 60;
+  let minutes = Math.floor(minutesFloat);
+  const secondsFloat = (minutesFloat - minutes) * 60;
+  const seconds = Math.round(secondsFloat);
+
+  // Rounding edge cases: 60″ rolls into the next minute/degree.
+  let finalSeconds = seconds;
+  if (finalSeconds === 60) {
+    finalSeconds = 0;
+    minutes += 1;
+  }
+  if (minutes === 60) {
+    minutes = 0;
+    degrees += 1;
+  }
+
+  return `${degrees}°${String(minutes).padStart(2, "0")}′${String(finalSeconds).padStart(2, "0")}″${hemisphere}`;
+}
+
+/** Format both coordinates of a station position as DMS, e.g. "62°39′47″S 60°23′17″W". */
+export function formatDmsPair(latitude: number, longitude: number): string {
+  return `${formatDms(latitude, true)} ${formatDms(longitude, false)}`;
+}
+
+/** Great-circle distance between two points in kilometres (haversine). */
+export function haversineKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const radius = 6371.0088;
+  const toRad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * toRad;
+  const dLon = (lon2 - lon1) * toRad;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
+  return 2 * radius * Math.asin(Math.sqrt(a));
+}
+
 /** Extract the raw timezone offset from an ISO-8601 string (e.g., "+01:00" or "+02:00"). */
 export function extractOffset(isoString: string): string | null {
   if (!isoString) return null;

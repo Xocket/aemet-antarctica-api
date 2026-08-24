@@ -149,3 +149,31 @@ export function asPreviewRows(payload: unknown): Row[] {
   }
   return [];
 }
+
+/* ------------------------------------------------------------------ */
+/* Operator: service log tail (ring buffer behind /admin/logs)         */
+/* ------------------------------------------------------------------ */
+
+export interface LogRecord {
+  timestamp: string;
+  level: string;
+  logger: string;
+  message: string;
+  request_id: string | null;
+}
+
+export function serviceLogsPath(level: string | null, limit: number, format: "json" | "csv"): string {
+  const params = new URLSearchParams({ limit: String(limit), format });
+  if (level && level !== "ALL") params.set("level", level);
+  return `${BASE}/admin/logs?${params.toString()}`;
+}
+
+export async function fetchServiceLogs(
+  level: string | null,
+  limit = 200,
+): Promise<LogRecord[]> {
+  const body = await getJson<{ records: LogRecord[]; count: number }>(
+    serviceLogsPath(level, limit, "json"),
+  );
+  return body.records;
+}

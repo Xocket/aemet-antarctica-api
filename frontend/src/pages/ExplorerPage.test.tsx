@@ -1,68 +1,73 @@
-/** Component test: Explorer renders filters, fetches, and shows results. */
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsProvider } from "../context/SettingsContext";
-import type { ObservationsResponse, Station } from "../types/api";
+import type { Meta, Row, Station } from "../types/api";
 import { ExplorerPage } from "./ExplorerPage";
 
 const STATIONS: Station[] = [
-  { slug: "juan_carlos_i", aemet_id: "89064", label: "Meteo Station Juan Carlos I", tz: "UTC" },
   {
-    slug: "gabriel_de_castilla",
-    aemet_id: "89070",
-    label: "Meteo Station Gabriel de Castilla",
+    slug: "juan_carlos_i",
+    label: "Base Antártica Española Juan Carlos I",
+    aemet_id: "89064",
     tz: "UTC",
   },
 ];
 
-const OBSERVATIONS: ObservationsResponse = {
-  meta: {
-    station: "juan_carlos_i",
-    station_label: "Meteo Station Juan Carlos I",
-    station_aemet_id: "89064",
-    start_utc: "2026-02-10T00:00:00+00:00",
-    end_utc: "2026-02-11T00:00:00+00:00",
-    input_timezone: "UTC",
-    output_timezone: "Europe/Madrid",
-    aggregation: "hourly",
-    types: ["temperature", "pressure", "speed"],
-    count: 2,
-    limit: 10_000,
-    offset: 0,
-    malformed_source_records: 0,
-    cache: { hit: true, fetched_at_utc: "2026-08-24T12:00:00+00:00" },
+const META: Meta = {
+  station: "juan_carlos_i",
+  station_label: "Base Antártica Española Juan Carlos I",
+  station_aemet_id: "89064",
+  start_utc: "2026-02-10T00:00:00Z",
+  end_utc: "2026-02-12T00:00:00Z",
+  input_timezone: "UTC",
+  output_timezone: "UTC",
+  aggregation: "hourly",
+  types: ["temperature", "pressure", "speed"],
+  count: 2,
+  limit: 5000,
+  offset: 0,
+  malformed_source_records: 0,
+  cache: {
+    hit: true,
+    fetched_at_utc: "2026-02-12T00:05:00Z",
   },
-  data: [
-    {
-      station: null,
-      datetime: "2026-02-10T01:00:00+01:00",
-      count: 6,
-      temperature: -1.35,
-      pressure: 980.4,
-      speed: 8.5,
-    },
-    {
-      station: null,
-      datetime: "2026-02-10T02:00:00+01:00",
-      count: 6,
-      temperature: -1.1,
-      pressure: 980.8,
-      speed: 8.6,
-    },
-  ],
 };
+
+const OBSERVATIONS: Row[] = [
+  {
+    station: "juan_carlos_i",
+    datetime: "2026-02-10T00:00:00",
+    count: 1,
+    temperature: -3.2,
+    pressure: 995.1,
+    speed: 11.5,
+  },
+  {
+    station: "juan_carlos_i",
+    datetime: "2026-02-10T01:00:00",
+    count: 1,
+    temperature: -2.8,
+    pressure: 994.8,
+    speed: 14.2,
+  },
+];
 
 function fakeFetch() {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes("/stations")) {
-      return new Response(JSON.stringify({ stations: STATIONS }), { status: 200 });
+      return new Response(JSON.stringify({ stations: STATIONS }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }
     if (url.includes("/observations")) {
-      return new Response(JSON.stringify(OBSERVATIONS), { status: 200 });
+      return new Response(
+        JSON.stringify({ meta: META, data: OBSERVATIONS }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
     }
     return new Response("not found", { status: 404 });
   });
@@ -73,7 +78,7 @@ describe("ExplorerPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads stations, auto-queries and renders station cards, chart, feasibility panel, and table", async () => {
+  it("renders analysis toolbar and loads telemetry data upon clicking Fetch Data", async () => {
     vi.stubGlobal("fetch", fakeFetch());
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -87,28 +92,29 @@ describe("ExplorerPage", () => {
       </SettingsProvider>,
     );
 
-    // Station selector and date picker are present
-    expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
+    // Verify unified analysis toolbar is present
+    expect(screen.getByTestId("analysis-toolbar")).toBeInTheDocument();
     expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
 
-    // Press Fetch Data to arm the request.
+    // Click Fetch Data to stream observation records
     fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("status-summary")).toBeInTheDocument();
+      expect(screen.getByTestId("telemetry-summary-strip")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("cache-state")).toHaveTextContent("HIT");
-    expect(screen.getByTestId("chip-count")).toHaveTextContent("2");
-    expect(screen.getByTestId("feasibility-panel")).toBeInTheDocument();
+
+    expect(screen.getAllByText(/Base Antártica Española Juan Carlos I/i)[0]).toBeInTheDocument();
+    expect(screen.getByText(/CACHE HIT/i)).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("01:00")).toBeInTheDocument();
+      expect(screen.getByTestId("metric-charts")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("metric-charts")).toBeInTheDocument();
+
     expect(screen.getByText(/Download CSV/i)).toBeInTheDocument();
+    expect(screen.getByText(/Observation Log/i)).toBeInTheDocument();
   });
 
-  it("surfaces API errors as a friendly banner", async () => {
+  it("surfaces API errors as a friendly alert banner", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {

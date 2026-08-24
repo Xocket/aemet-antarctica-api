@@ -1,29 +1,27 @@
 /**
- * Main Antarctica Telemetry Dashboard Page matching the reference design.
+ * Antarctica Telemetry Dashboard — Master Redesign.
+ * A single, cohesive, data-dense scientific workspace.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { AnalysisToolbar } from "../components/AnalysisToolbar";
 import { DataTable } from "../components/DataTable";
 import { DownloadSplitButton } from "../components/DownloadSplitButton";
-import { FeasibilityPanel } from "../components/FeasibilityPanel";
-import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
 import { IconAlertTriangle, IconInfo, IconWind } from "../components/Icons";
+import { LocationMapModal } from "../components/LocationMapModal";
 import { MetricCharts } from "../components/MetricCharts";
-import { ModernDateRangePicker } from "../components/ModernDateRangePicker";
-import { PolarMap } from "../components/PolarMap";
 import { SettingsDrawer } from "../components/SettingsDrawer";
-import { StatusSummary } from "../components/StatusSummary";
-import { TimezoneCombobox } from "../components/TimezoneCombobox";
+import { TelemetrySummaryStrip } from "../components/TelemetrySummaryStrip";
 import { useSettings } from "../context/SettingsContext";
-import { useObservations, useStations } from "../hooks/useApi";
+import { useObservations } from "../hooks/useApi";
 import type { QueryFilters } from "../types/api";
 
 export function ExplorerPage() {
   const { settings } = useSettings();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isMapOpen, setIsMapOpen] = useState(true);
+  const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [queryDurationMs, setQueryDurationMs] = useState<number | null>(null);
 
   // Default initial query filters
@@ -45,16 +43,11 @@ export function ExplorerPage() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const queryStartTimestampRef = useRef<number | null>(null);
 
-  const stationsQuery = useStations();
+  // Observations query (armed on mount / user click)
   const observationsQuery = useObservations(
     armedFilters ?? filters,
     armedFilters !== null,
   );
-
-  // Instant station selector callback (0ms lag)
-  const handleSelectStation = useCallback((stationSlug: string) => {
-    setFilters((prev) => ({ ...prev, station: stationSlug }));
-  }, []);
 
   const handleRunQuery = useCallback(() => {
     queryStartTimestampRef.current = performance.now();
@@ -98,19 +91,9 @@ export function ExplorerPage() {
     }
   }, [response]);
 
-  const stationOptions = useMemo(() => {
-    if (stationsQuery.data && stationsQuery.data.length > 0) {
-      return stationsQuery.data.map((s) => ({ slug: s.slug, label: s.label }));
-    }
-    return [
-      { slug: "juan_carlos_i", label: "Base Antártica Española Juan Carlos I" },
-      { slug: "gabriel_de_castilla", label: "Base Antártica Española Gabriel de Castilla" },
-    ];
-  }, [stationsQuery.data]);
-
   return (
-    <div className="telemetry-app-layout">
-      {/* 1. Top Fixed Header Navbar */}
+    <div className="scientific-portal-layout">
+      {/* 1. Global Application Header */}
       <Header
         onOpenSettings={() => setIsSettingsOpen(true)}
         isSettingsOpen={isSettingsOpen}
@@ -122,162 +105,139 @@ export function ExplorerPage() {
         onClose={() => setIsSettingsOpen(false)}
       />
 
-      {/* 2. Top Wide Range & Timezone Bar */}
-      <div className="top-filter-bar-card" data-testid="top-filter-bar">
-        <div className="top-bar-left">
-          <label className="top-bar-label">TIME WINDOW</label>
-          <ModernDateRangePicker
-            start={filters.start}
-            end={filters.end}
-            onChange={(start, end) => setFilters((prev) => ({ ...prev, start, end }))}
-            disabled={isFetching}
-          />
-        </div>
+      {/* Focused Location Map Modal */}
+      <LocationMapModal
+        isOpen={isMapModalOpen}
+        onClose={() => setIsMapModalOpen(false)}
+        selectedStation={filters.station}
+        onSelectStation={(st) => setFilters((prev) => ({ ...prev, station: st }))}
+        disabled={isFetching}
+      />
 
-        <div className="top-bar-right">
-          <label className="top-bar-label">INPUT TIME ZONE</label>
-          <TimezoneCombobox
-            value={filters.tz}
-            onChange={(tz) => setFilters((prev) => ({ ...prev, tz }))}
-            disabled={isFetching}
-          />
-        </div>
-      </div>
+      {/* 2. Unified Analysis Control Surface */}
+      <AnalysisToolbar
+        filters={filters}
+        onChange={setFilters}
+        onSubmit={handleRunQuery}
+        onCancel={handleCancelQuery}
+        loading={isFetching}
+        onOpenMap={() => setIsMapModalOpen(true)}
+      />
 
-      {/* 3. Main Two-Column Interactive Dashboard Layout */}
-      <div className="dashboard-content-layout">
-        {/* Left Column: Query Controls Sidebar (Sticky) */}
-        <aside className="dashboard-sidebar-pane" aria-label="Query Controls">
-          <FilterBar
-            filters={filters}
-            stations={stationOptions}
-            onChange={setFilters}
-            onSubmit={handleRunQuery}
-            onCancel={handleCancelQuery}
-            loading={isFetching}
-            onToggleMap={() => setIsMapOpen((prev) => !prev)}
-            isMapOpen={isMapOpen}
-          />
-        </aside>
+      {/* 3. Dominant Telemetry Workstation */}
+      <main className="dominant-telemetry-surface" aria-label="Antarctic Telemetry Workspace">
+        {/* Error Alert Banner */}
+        {isError ? (
+          <div className="telemetry-error-banner" role="alert">
+            <IconAlertTriangle size={18} className="error-icon" />
+            <div className="error-content">
+              <strong>Query Execution Failed:</strong> {error?.message || "An unexpected error occurred while communicating with the AEMET API."}
+            </div>
+            <button
+              type="button"
+              className="error-retry-btn"
+              onClick={handleRunQuery}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
-        {/* Right Column: Geographic Map (Top) + Telemetry Display (Bottom) */}
-        <main className="dashboard-main-pane" aria-label="Telemetry Analytics">
-          {/* Top Map Card (When open) */}
-          {isMapOpen ? (
-            <PolarMap
-              selectedStation={filters.station}
-              onSelectStation={handleSelectStation}
-              disabled={isFetching}
+        {/* Idle Prompt State */}
+        {!response && !isFetching && armedFilters === null ? (
+          <div className="telemetry-empty-surface" data-testid="state-idle">
+            <div className="empty-watermark-icon">
+              <IconWind size={36} />
+            </div>
+            <h2 className="empty-heading">Ready for Telemetry Query</h2>
+            <p className="empty-explanation">
+              Select your station and observation period above, then click <strong>Fetch Data</strong> to stream continuous records.
+            </p>
+          </div>
+        ) : null}
+
+        {/* Loading Progress State */}
+        {isFetching && !response ? (
+          <div className="telemetry-empty-surface" data-testid="state-loading">
+            <div className="spinner" style={{ width: 32, height: 32, borderWidth: 3 }} />
+            <h2 className="empty-heading">Streaming Antarctic Observations…</h2>
+            <p className="empty-explanation">
+              Aggregating calibrated 10-minute records from AEMET OpenData.
+            </p>
+            <button
+              type="button"
+              className="secondary-btn btn-sm"
+              onClick={handleCancelQuery}
+              style={{ marginTop: 8 }}
+            >
+              Cancel Query
+            </button>
+          </div>
+        ) : null}
+
+        {/* Active Telemetry Data Presentation */}
+        {response ? (
+          <div className="telemetry-data-workspace">
+            {/* Factual Summary Strip */}
+            <TelemetrySummaryStrip
+              meta={response.meta}
+              rows={response.data}
+              queryDurationMs={queryDurationMs}
             />
-          ) : null}
 
-          {/* Error Alert Banner */}
-          {isError ? (
-            <div className="error-banner-alert" role="alert">
-              <IconAlertTriangle size={20} />
-              <div>
-                <strong>Query Request Failed:</strong> {error?.message || "An unexpected error occurred while communicating with the server."}
+            {/* Zero Records Case */}
+            {response.data.length === 0 ? (
+              <div className="telemetry-empty-surface" data-testid="state-empty">
+                <IconInfo size={32} />
+                <h2 className="empty-heading">No Observations in Query Window</h2>
+                <p className="empty-explanation">
+                  No telemetry records exist for the selected time window. Adjust your dates or try another station.
+                </p>
               </div>
-            </div>
-          ) : null}
-
-          {/* Idle Empty State (Matching reference design) */}
-          {!response && !isFetching && armedFilters === null ? (
-            <div className="dashboard-empty-card" data-testid="state-idle">
-              <div className="empty-icon-circle">
-                <IconWind size={28} className="empty-icon-svg" />
-              </div>
-              <h3 className="empty-title">Ready for Polar Exploration</h3>
-              <p className="empty-desc">
-                Select your station on the map or from the list to visualize the data.
-                <br />
-                Then click <strong>Fetch Data</strong> to see the charts.
-              </p>
-            </div>
-          ) : null}
-
-          {/* Loading In-Progress State */}
-          {isFetching && !response ? (
-            <div className="dashboard-empty-card" data-testid="state-loading">
-              <div className="spinner" style={{ width: 36, height: 36, borderWidth: 3 }} />
-              <h3 className="empty-title">Streaming Polar Telemetry…</h3>
-              <p className="empty-desc">
-                Downloading and aggregating continuous 10-minute records from AEMET OpenData.
-              </p>
-              <button
-                type="button"
-                className="secondary-btn btn-sm"
-                onClick={handleCancelQuery}
-                style={{ marginTop: 8 }}
-              >
-                Cancel Query
-              </button>
-            </div>
-          ) : null}
-
-          {/* Active Data Results View */}
-          {response ? (
-            <div className="dashboard-results-stack">
-              {/* Metadata Summary Chips & Query Stopwatch */}
-              <StatusSummary
-                meta={response.meta}
-                rows={response.data}
-                queryDurationMs={queryDurationMs}
-              />
-
-              {/* Wind Farm Engineering Feasibility Readout */}
-              {response.data.length > 0 ? (
-                <FeasibilityPanel
-                  rows={response.data}
-                  stationLabel={response.meta.station_label}
-                />
-              ) : null}
-
-              {/* Results Action Bar */}
-              {response.data.length > 0 && armedFilters ? (
-                <div className="action-toolbar-row">
-                  <span className="results-badge font-tabular">
-                    Showing <strong>{response.data.length}</strong> calibrated {response.meta.aggregation === "none" ? "observations" : "aggregated buckets"}
-                  </span>
-                  <DownloadSplitButton filters={armedFilters} />
-                </div>
-              ) : null}
-
-              {/* Empty Records Notice */}
-              {response.data.length === 0 ? (
-                <div className="dashboard-empty-card" data-testid="state-empty">
-                  <IconInfo size={28} />
-                  <h3 className="empty-title">No Observations Recorded for this Window</h3>
-                  <p className="empty-desc">
-                    No observations were returned for this timeframe. Try adjusting your date window.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Timeseries Visualisation */}
+            ) : (
+              <>
+                {/* Dominant Multi-Variable Timeseries Visualization */}
+                <section className="chart-visualization-section" aria-label="Timeseries Telemetry Graphs">
                   <MetricCharts rows={response.data} types={response.meta.types} />
+                </section>
 
-                  {/* Paginated Sortable Data Table */}
+                {/* Calibrated Tabular Data & Export Section */}
+                <section className="tabular-records-section" aria-label="Calibrated Records Table">
+                  <div className="table-toolbar-header">
+                    <div className="table-heading-group">
+                      <h3 className="table-heading-title">Observation Log</h3>
+                      <span className="table-count-badge font-tabular">
+                        {response.data.length} {response.meta.aggregation === "none" ? "records" : "aggregated buckets"}
+                      </span>
+                    </div>
+
+                    {armedFilters ? (
+                      <div className="table-export-actions">
+                        <DownloadSplitButton filters={armedFilters} />
+                      </div>
+                    ) : null}
+                  </div>
+
                   <DataTable
                     rows={response.data}
                     aggregation={response.meta.aggregation}
                     types={response.meta.types}
                   />
-                </>
-              )}
-            </div>
-          ) : null}
-        </main>
-      </div>
+                </section>
+              </>
+            )}
+          </div>
+        ) : null}
+      </main>
 
-      {/* Clean Bottom Footer (No 'Data' prefix) */}
-      <footer className="aemet-footer">
-        <span>
-          Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic Program (CSIC &amp; Ejército de Tierra)
-        </span>
-        <span className="font-tabular">
-          SQLite WAL Cache Coordination
-        </span>
+      {/* Global Technical Footer */}
+      <footer className="global-app-footer" role="contentinfo">
+        <div className="footer-left">
+          <span>Source: AEMET OpenData (Agencia Estatal de Meteorología) · Spanish Antarctic Program (CSIC &amp; Ejército de Tierra)</span>
+        </div>
+        <div className="footer-right font-tabular">
+          <span>SQLite WAL Cache Architecture · Synchronized Latency</span>
+        </div>
       </footer>
     </div>
   );

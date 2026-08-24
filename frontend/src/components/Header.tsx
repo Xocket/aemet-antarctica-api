@@ -1,5 +1,6 @@
 /**
- * Official AEMET Top Application Header using detalle_logo_aemet.png and live UTC clock.
+ * Global Scientific Application Header.
+ * Features official AEMET logo branding, product identity, live UTC clock, and utilities.
  */
 
 import { useEffect, useState } from "react";
@@ -16,7 +17,6 @@ export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
   const { theme, toggleTheme } = useSettings();
   const [utcTimeStr, setUtcTimeStr] = useState<string>("");
 
-  // Live real-time UTC Clock
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
@@ -34,66 +34,77 @@ export function Header({ onOpenSettings, isSettingsOpen }: HeaderProps) {
   }, []);
 
   return (
-    <header className="aemet-navbar" role="banner">
-      {/* Left: Official AEMET Logo Image & Subtitle */}
-      <div className="navbar-brand-group">
-        <img
-          src="/detalle_logo_aemet.png"
-          alt="AEMET - Agencia Estatal de Meteorología"
-          className="aemet-brand-img"
-          onError={(e) => {
-            // Fallback if public path varies
-            (e.target as HTMLImageElement).style.display = "none";
-          }}
-        />
+    <header className="global-app-header" role="banner">
+      {/* Brand & Identity */}
+      <div className="header-identity-group">
+        <a href="/" className="header-brand-link" title="AEMET Antarctica Telemetry Portal">
+          <img
+            src="/detalle_logo_aemet.png"
+            alt="AEMET - Agencia Estatal de Meteorología"
+            className="header-aemet-logo"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+        </a>
 
-        <div className="navbar-divider" />
+        <div className="header-brand-divider" />
 
-        <div className="navbar-title-group">
-          <h1 className="navbar-title-text">Antarctica Telemetry</h1>
-          <p className="navbar-subtitle-text">Official telemetry from Spanish Antarctic Meteorological Stations</p>
+        <div className="header-product-info">
+          <div className="product-title-row">
+            <h1 className="product-title">Antarctica Telemetry</h1>
+            <span className="product-edition-badge">AEMET OpenData</span>
+          </div>
+          <p className="product-subtitle">
+            Continuous meteorological observation network · Livingston &amp; Deception Islands
+          </p>
         </div>
       </div>
 
-      {/* Right: Live UTC Clock, Help & Settings */}
-      <div className="navbar-actions-group">
-        {/* UTC Time Badge */}
-        <div className="utc-clock-badge font-tabular" title="Live Coordinated Universal Time">
-          <span className="utc-time">{utcTimeStr}</span>
+      {/* Global Utilities */}
+      <div className="header-utilities-group">
+        {/* Live UTC Clock */}
+        <div className="header-utc-clock font-tabular" title="Live Coordinated Universal Time (UTC)">
+          <span className="clock-pulse-dot" />
+          <span className="clock-text">{utcTimeStr}</span>
         </div>
 
-        {/* Theme Toggle */}
+        {/* Theme Switcher */}
         <button
           type="button"
-          className="nav-icon-btn"
+          className="header-util-btn"
           onClick={toggleTheme}
           title={`Switch to ${theme === "dark" ? "Light" : "Dark"} mode`}
           aria-label={`Switch to ${theme === "dark" ? "Light" : "Dark"} mode`}
         >
-          {theme === "dark" ? <IconSun size={17} /> : <IconMoon size={17} />}
+          {theme === "dark" ? <IconSun size={16} /> : <IconMoon size={16} />}
         </button>
 
-        {/* Help Button */}
+        {/* Technical Documentation Help */}
         <button
           type="button"
-          className="nav-icon-btn"
-          onClick={() => alert("AEMET Antarctica Telemetry Dashboard\nContinuous observations from Juan Carlos I (89064) and Gabriel de Castilla (89070) automatic weather stations.\n\nUse the controls to choose station, dates, and metrics, then click 'Fetch Data'.")}
-          title="Documentation & Help"
-          aria-label="Documentation & Help"
+          className="header-util-btn"
+          onClick={() =>
+            alert(
+              "AEMET Antarctica Telemetry Portal\n\nOfficial meteorological dataset from Spanish Antarctic Stations:\n• Juan Carlos I (WMO 89064, Livingston Island)\n• Gabriel de Castilla (WMO 89070, Deception Island)\n\nWorkflow:\n1. Choose station and query period in the Analysis Toolbar.\n2. Select desired telemetry channels (Temperature, Pressure, Wind).\n3. Click 'Fetch Data' to stream and visualize synchronized observations.",
+            )
+          }
+          title="Product Guide & Technical Metadata"
+          aria-label="Product Guide & Technical Metadata"
         >
-          <IconHelp size={17} />
+          <IconHelp size={16} />
         </button>
 
-        {/* Settings Button */}
+        {/* Settings Drawer Trigger */}
         <button
           type="button"
-          className={`nav-icon-btn ${isSettingsOpen ? "active" : ""}`}
+          className={`header-util-btn ${isSettingsOpen ? "active" : ""}`}
           onClick={onOpenSettings}
           title="Open Explorer Settings"
           aria-label="Open Explorer Settings"
           aria-expanded={isSettingsOpen}
         >
-          <IconSettings size={17} />
+          <IconSettings size={16} />
         </button>
       </div>
     </header>

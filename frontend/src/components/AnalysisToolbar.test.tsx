@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SettingsProvider } from "../context/SettingsContext";
 import type { QueryFilters } from "../types/api";
-import { FilterBar } from "./FilterBar";
-
-const STATIONS = [
-  { slug: "juan_carlos_i", label: "Meteo Station Juan Carlos I (89064)" },
-  { slug: "gabriel_de_castilla", label: "Meteo Station Gabriel de Castilla (89070)" },
-];
+import { AnalysisToolbar } from "./AnalysisToolbar";
 
 const INITIAL_FILTERS: QueryFilters = {
   station: "juan_carlos_i",
@@ -19,56 +14,59 @@ const INITIAL_FILTERS: QueryFilters = {
   types: ["temperature", "pressure", "speed"],
 };
 
-describe("FilterBar", () => {
-  it("renders station cards and submit button", () => {
+describe("AnalysisToolbar", () => {
+  it("renders station pills, date range picker, channel toggles, and fetch button", () => {
     render(
       <SettingsProvider>
-        <FilterBar
+        <AnalysisToolbar
           filters={INITIAL_FILTERS}
-          stations={STATIONS}
           onChange={vi.fn()}
           onSubmit={vi.fn()}
           loading={false}
+          onOpenMap={vi.fn()}
         />
       </SettingsProvider>,
     );
 
-    expect(screen.getByTestId("station-selector-cards")).toBeInTheDocument();
+    expect(screen.getByTestId("analysis-toolbar")).toBeInTheDocument();
+    expect(screen.getByText(/Base Antártica Española Juan Carlos I/i)).toBeInTheDocument();
+    expect(screen.getByText(/Base Antártica Española Gabriel de Castilla/i)).toBeInTheDocument();
+    expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Fetch Data/i })).toBeInTheDocument();
   });
 
-  it("calls onChange when a station card is selected", () => {
+  it("calls onChange when a station pill is clicked", () => {
     const handleChange = vi.fn();
     render(
       <SettingsProvider>
-        <FilterBar
+        <AnalysisToolbar
           filters={INITIAL_FILTERS}
-          stations={STATIONS}
           onChange={handleChange}
           onSubmit={vi.fn()}
           loading={false}
+          onOpenMap={vi.fn()}
         />
       </SettingsProvider>,
     );
 
-    const gdcCard = screen.getByText(/Gabriel de Castilla/i);
-    fireEvent.click(gdcCard);
+    const gdcPill = screen.getByText(/Base Antártica Española Gabriel de Castilla/i);
+    fireEvent.click(gdcPill);
 
     expect(handleChange).toHaveBeenCalledWith(
       expect.objectContaining({ station: "gabriel_de_castilla" }),
     );
   });
 
-  it("calls onSubmit when the form is submitted", () => {
+  it("calls onSubmit when Fetch Data button is clicked", () => {
     const handleSubmit = vi.fn();
     render(
       <SettingsProvider>
-        <FilterBar
+        <AnalysisToolbar
           filters={INITIAL_FILTERS}
-          stations={STATIONS}
           onChange={vi.fn()}
           onSubmit={handleSubmit}
           loading={false}
+          onOpenMap={vi.fn()}
         />
       </SettingsProvider>,
     );
@@ -76,6 +74,22 @@ describe("FilterBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it("calls onOpenMap when Map button is clicked", () => {
+    const handleOpenMap = vi.fn();
+    render(
+      <SettingsProvider>
+        <AnalysisToolbar
+          filters={INITIAL_FILTERS}
+          onChange={vi.fn()}
+          onSubmit={vi.fn()}
+          loading={false}
+          onOpenMap={handleOpenMap}
+        />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Map/i }));
+    expect(handleOpenMap).toHaveBeenCalledTimes(1);
+  });
 });
-
-

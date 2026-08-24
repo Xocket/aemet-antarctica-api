@@ -28,6 +28,7 @@ node_modules/
 frontend/dist/
 frontend/node_modules/
 *.vite/
+*.tsbuildinfo
 
 # LaTeX build artifacts
 docs/report/*.aux

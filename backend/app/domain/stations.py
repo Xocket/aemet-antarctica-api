@@ -41,3 +41,12 @@ STATIONS: dict[str, Station] = {
 def station_by_slug(slug: str) -> Station | None:
     """Look up a station by its public slug (case-sensitive)."""
     return STATIONS.get(slug)
+
+
+def resolve_station(value: str) -> Station | None:
+    """Resolve a station by slug, AEMET id or (case-insensitive) label."""
+    key = value.strip().lower()
+    for station in STATIONS.values():
+        if key in (station.slug, station.aemet_id, station.label.lower()):
+            return station
+    return None

@@ -9,6 +9,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
+
+
+class Metric(StrEnum):
+    """Selectable measurement types (FR-8)."""
+
+    TEMPERATURE = "temperature"
+    PRESSURE = "pressure"
+    SPEED = "speed"
+
+
+ALL_METRICS: frozenset[Metric] = frozenset(Metric)
 
 
 @dataclass(frozen=True, slots=True)

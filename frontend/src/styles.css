@@ -1735,7 +1735,7 @@ body {
 
 .antarctic-svg {
   width: 100%;
-  height: 220px;
+  height: 240px;
   display: block;
 }
 
@@ -1751,32 +1751,90 @@ body {
 }
 
 .sea-watermark-label {
-  font-size: 10px;
+  font-size: 11px;
   font-style: italic;
   fill: var(--color-accent);
-  opacity: 0.35;
+  opacity: 0.4;
+  font-family: var(--font-sans);
+}
+
+.geodesic-baseline-line {
+  stroke: var(--color-accent);
+  stroke-width: 1.2;
+  opacity: 0.5;
+}
+
+.geodesic-dist-tag {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--color-accent);
+  background-color: var(--color-bg-surface);
+}
+
+.island-caption-text {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--color-text-muted);
+  pointer-events: none;
 }
 
 .island-contour {
   fill: var(--color-bg-surface);
   stroke: var(--color-border-strong);
-  stroke-width: 1;
+  stroke-width: 1.5;
   stroke-linejoin: round;
-  transition: fill 120ms ease;
+  cursor: pointer;
+  transition: all 120ms ease;
 }
 
 .island-contour:hover {
-  fill: var(--color-bg-hover);
+  filter: brightness(0.95);
 }
 
 .island-contour.island-liv:hover {
-  fill: rgba(2, 132, 199, 0.2);
+  fill: rgba(2, 132, 199, 0.15);
   stroke: #0284c7;
 }
 
 .island-contour.island-dec:hover {
-  fill: rgba(249, 115, 22, 0.2);
+  fill: rgba(249, 115, 22, 0.15);
   stroke: #f97316;
+}
+
+.radar-ping-ring {
+  fill: none;
+  stroke-width: 1.5;
+  animation: radarPing 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+@keyframes radarPing {
+  0% { r: 6px; opacity: 1; }
+  100% { r: 24px; opacity: 0; }
+}
+
+.map-hud-box {
+  fill: var(--color-bg-surface);
+  stroke: var(--color-border);
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.08));
+  transition: all 120ms ease;
+}
+
+.map-hud-box.active {
+  stroke: var(--color-accent);
+  fill: var(--color-accent-subtle);
+}
+
+.hud-station-title {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--color-text-primary);
+}
+
+.hud-meta-text {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--color-text-secondary);
 }
 
 /* ========================================================================= */

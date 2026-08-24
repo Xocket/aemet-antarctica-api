@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -94,6 +94,9 @@ def _parse_retry_after(response: httpx.Response) -> float | None:
         return _MAX_RETRY_AFTER_SECONDS
 
 
+_MAX_CHUNK_DAYS = 30
+
+
 class AemetClient:
     """Thin async adapter for the AEMET OpenData Antarctica endpoint."""
 
@@ -134,21 +137,34 @@ class AemetClient:
     async def fetch_window(
         self, station: Station, start_utc: datetime, end_utc: datetime
     ) -> ParseResult:
-        """Fetch and parse all observations in ``[start_utc, end_utc]``."""
-        raw = await self._fetch_raw(station.aemet_id, start_utc, end_utc)
-        result = parse_many(raw, station, self._source_tz)
+        """Fetch and parse all observations in ``[start_utc, end_utc]``.
+
+        AEMET OpenData limits single queries to at most 1 month (30 days).
+        Wide windows are automatically sliced into consecutive <= 30-day chunks.
+        """
+        all_observations = []
+        total_malformed = 0
+
+        current_start = start_utc
+        while current_start < end_utc:
+            current_end = min(current_start + timedelta(days=_MAX_CHUNK_DAYS), end_utc)
+            raw = await self._fetch_raw(station.aemet_id, current_start, current_end)
+            result = parse_many(raw, station, self._source_tz)
+            all_observations.extend(result.observations)
+            total_malformed += result.malformed
+            current_start = current_end
+
         logger.info(
             "aemet.window.fetched",
             extra={
                 "station": station.slug,
                 "start": start_utc.isoformat(),
                 "end": end_utc.isoformat(),
-                "records": len(raw),
-                "parsed": len(result.observations),
-                "malformed": result.malformed,
+                "parsed": len(all_observations),
+                "malformed": total_malformed,
             },
         )
-        return result
+        return ParseResult(observations=all_observations, malformed=total_malformed)
 
     # ------------------------------------------------------------------ #
     # internals                                                          #
@@ -201,6 +217,9 @@ class AemetClient:
             raise AemetAuthError(f"AEMET rejected the API key (estado {estado})")
         datos_url = resolution.get("datos")
         if estado == 404 or not datos_url:
+            desc = resolution.get("descripcion", "")
+            if "superior a 1 mes" in desc:
+                raise AemetClientError(f"AEMET rejected range: {desc}")
             logger.info("aemet.window.empty", extra={"station": station_id})
             return []
         # Step 2: the download URL materialises asynchronously on AEMET's side,

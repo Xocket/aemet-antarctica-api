@@ -217,3 +217,23 @@ async def test_non_list_datos_payload_raises_client_error() -> None:
     with pytest.raises(AemetClientError):
         await client.fetch_window(STATION, START, END)
     await client.aclose()
+
+
+@respx.mock
+async def test_multi_month_window_is_chunked() -> None:
+    # 60-day window: Jan 1 to Mar 1 (2 chunks)
+    start = datetime(2024, 1, 1, 0, 0, tzinfo=UTC)
+    end = datetime(2024, 3, 1, 0, 0, tzinfo=UTC)
+
+    # Mock all resolution and datos paths
+    respx.get(url__regex=rf"{BASE}/antartida/datos/fechaini/.*").mock(
+        return_value=Response(200, json={"estado": 200, "datos": DATOS_URL})
+    )
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+
+    client, _ = make_client()
+    result = await client.fetch_window(STATION, start, end)
+
+    # 2 chunks fetched, each with 1 record -> total 2
+    assert len(result.observations) == 2
+    await client.aclose()

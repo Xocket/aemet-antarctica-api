@@ -223,28 +223,28 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                       style={{ backgroundColor: color.primary }}
                     />
                     <span className="metric-name">{label}</span>
-                    <span className="metric-unit-tag">{unit}</span>
+                    <span className="metric-unit-tag font-tabular">({unit})</span>
                   </div>
 
-                  <div className="mini-chart-stats">
+                  <div className="mini-chart-stats font-tabular">
                     <span className="stat-pill">
-                      <em>MIN</em> {stats.min} {unit}
+                      <em className="stat-label">MIN</em> <strong>{stats.min}</strong> <span className="stat-unit">{unit}</span>
                     </span>
                     <span className="stat-pill">
-                      <em>AVG</em> {stats.avg} {unit}
+                      <em className="stat-label">AVG</em> <strong>{stats.avg}</strong> <span className="stat-unit">{unit}</span>
                     </span>
                     <span className="stat-pill">
-                      <em>MAX</em> {stats.max} {unit}
+                      <em className="stat-label">MAX</em> <strong>{stats.max}</strong> <span className="stat-unit">{unit}</span>
                     </span>
                   </div>
                 </div>
 
                 <div className="mini-chart-body">
-                  <ResponsiveContainer width="100%" height={160}>
+                  <ResponsiveContainer width="100%" height={165}>
                     <LineChart
                       data={rows}
                       syncId="aemet-antarctica-sync"
-                      margin={{ top: 10, right: 15, left: -10, bottom: 0 }}
+                      margin={{ top: 10, right: 20, left: 10, bottom: 5 }}
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
@@ -263,8 +263,9 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                         stroke="var(--color-text-muted)"
                         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                         tickLine={false}
+                        tickMargin={6}
                         tickFormatter={(val) => formatMetric(val, metric, decimalPrecision)}
-                        width={45}
+                        width={55}
                       />
                       <Tooltip
                         content={<ChartTooltip focusedMetric={metric} />}

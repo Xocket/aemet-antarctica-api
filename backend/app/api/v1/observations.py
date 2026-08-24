@@ -9,10 +9,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.aemet.client import AemetClient
-from app.api.deps import get_aemet_client
+from app.api.deps import get_observations_service
 from app.api.v1.schemas import (
     MAX_WINDOW_DAYS,
+    CacheInfoOut,
     MetaOut,
     ObservationsResponse,
     OutputFormat,
@@ -26,7 +26,8 @@ from app.domain.aggregation import Aggregation
 from app.domain.models import Metric
 from app.domain.stations import STATIONS, resolve_station
 from app.domain.timezones import localize, to_utc
-from app.service.observations import ObservationsRequest, collect_observations
+from app.service.observations import ObservationsRequest
+from app.sync.service import ObservationsService
 
 router = APIRouter(tags=["observations"])
 
@@ -61,11 +62,13 @@ def _to_csv(rows: list[RowOut]) -> str:
         "for one station. `start`/`end` are naive datetimes interpreted in "
         "`tz`; output datetimes are Europe/Madrid with explicit DST offset. "
         "`types` accepts zero to three values (empty = all). "
-        "`format=csv` streams the same rows as a CSV attachment."
+        "`format=csv` streams the same rows as a CSV attachment. "
+        "Responses are served from the local cache whenever the window is "
+        "covered and fresh (see `meta.cache`)."
     ),
 )
 async def list_observations(
-    client: Annotated[AemetClient, Depends(get_aemet_client)],
+    service: Annotated[ObservationsService, Depends(get_observations_service)],
     station: Annotated[str, Query(description="Station slug or AEMET id")],
     start: Annotated[str, Query(description="YYYY-MM-DDTHH:MM:SS (naive)")],
     end: Annotated[str, Query(description="YYYY-MM-DDTHH:MM:SS (naive)")],
@@ -110,9 +113,9 @@ async def list_observations(
         types=validate_types(types),
     )
 
-    payload = await collect_observations(client, request)
-    total = len(payload.rows)
-    windowed = payload.rows[offset : offset + limit]
+    result = await service.get_observations(request)
+    total = len(result.rows)
+    windowed = result.rows[offset : offset + limit]
     rows = [RowOut(**row.as_dict()) for row in windowed]
     meta = MetaOut(
         station=resolved.slug,
@@ -126,7 +129,8 @@ async def list_observations(
         count=total,
         limit=limit,
         offset=offset,
-        malformed_source_records=payload.malformed,
+        malformed_source_records=result.malformed,
+        cache=CacheInfoOut(hit=result.cache.hit, fetched_at_utc=result.cache.fetched_at_utc),
     )
 
     if format is OutputFormat.CSV:

@@ -58,6 +58,13 @@ def validate_types(types: list[Metric]) -> frozenset[Metric]:
 # --------------------------------------------------------------------------- #
 
 
+class CacheInfoOut(BaseModel):
+    """Cache outcome for this response (Part 2, FR-15)."""
+
+    hit: bool
+    fetched_at_utc: str | None = None
+
+
 class MetaOut(BaseModel):
     """Envelope metadata describing exactly what the rows represent."""
 
@@ -74,6 +81,7 @@ class MetaOut(BaseModel):
     limit: int
     offset: int
     malformed_source_records: int
+    cache: CacheInfoOut | None = None
 
 
 class RowOut(BaseModel):

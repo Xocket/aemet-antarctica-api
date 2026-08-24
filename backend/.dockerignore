@@ -1,0 +1,20 @@
+# Keep the build context small and secrets out of the daemon.
+.venv/
+data/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+tests/
+scripts/
+Dockerfile
+.dockerignore

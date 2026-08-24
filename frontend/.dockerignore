@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+Dockerfile
+.dockerignore
+src/**/*.test.ts
+src/**/*.test.tsx
+src/test/

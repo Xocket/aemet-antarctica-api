@@ -22,12 +22,15 @@ COPY alembic.ini ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
-# Create data directory for SQLite database
-RUN mkdir -p /app/data
+# Non-root runtime user; /app/data holds the SQLite database volume.
+RUN useradd --system --create-home appuser \
+    && mkdir -p /app/data \
+    && chown -R appuser:appuser /app/data /app/migrations
+USER appuser
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')" || exit 1
 
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

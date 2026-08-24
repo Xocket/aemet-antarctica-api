@@ -1,3 +1,18 @@
+# ---------------------------------------------------------------------------
+# Run the entire stack with one command:
+#
+#   docker compose up --build
+#
+# The AEMET API key is read from the `.env` file at this root
+# (see .env.example):  AEMET_API_KEY=eyJ...
+#
+#   Frontend UI .... http://localhost:3000
+#   API docs ....... http://localhost:8000/api/docs
+#   Swagger via web  http://localhost:3000/api/docs   (proxied)
+#
+# Data persists in the `aemet_data` volume; `docker compose down -v`
+# removes it.
+# ---------------------------------------------------------------------------
 services:
   backend:
     build:
@@ -18,7 +33,7 @@ services:
       - SCHEDULER_ENABLED=${SCHEDULER_ENABLED:-true}
       - SCHEDULER_INTERVAL_MINUTES=${SCHEDULER_INTERVAL_MINUTES:-30}
       - SCHEDULER_RECENT_WINDOW_HOURS=${SCHEDULER_RECENT_WINDOW_HOURS:-48}
-      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:80,http://localhost
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000
       - ADMIN_SYNC_TOKEN=${ADMIN_SYNC_TOKEN:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FORMAT=${LOG_FORMAT:-text}

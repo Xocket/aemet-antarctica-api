@@ -133,6 +133,11 @@ Requires [Docker Desktop](https://www.docker.com/) / Docker Compose.
    - **OpenAPI Schema**: [http://localhost:8000/api/openapi.json](http://localhost:8000/api/openapi.json)
    - **Health Check**: [http://localhost:8000/healthz](http://localhost:8000/healthz)
 
+> The nginx container also proxies `/api/*` to the backend, so
+> <http://localhost:3000/api/docs> works too — one origin for everything.
+> SQLite data persists across restarts in the `aemet_data` volume;
+> `docker compose down -v` removes it.
+
 ---
 
 ### Option B: Local Development

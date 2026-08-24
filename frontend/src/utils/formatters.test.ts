@@ -20,10 +20,10 @@ describe("formatters", () => {
       expect(formatMetricWithUnit(null, "temperature")).toBe("—");
     });
 
-    it("formats numbers with default 1 decimal place", () => {
-      expect(formatMetric(-4.234, "temperature")).toBe("-4.2");
-      expect(formatMetric(985.67, "pressure")).toBe("985.7");
-      expect(formatMetric(12.0, "speed")).toBe("12.0");
+    it("formats numbers with default 2 decimal places", () => {
+      expect(formatMetric(-4.234, "temperature")).toBe("-4.23");
+      expect(formatMetric(985.67, "pressure")).toBe("985.67");
+      expect(formatMetric(12.0, "speed")).toBe("12.00");
     });
 
     it("respects custom decimal precision", () => {

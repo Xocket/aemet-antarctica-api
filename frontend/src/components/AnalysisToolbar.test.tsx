@@ -75,7 +75,33 @@ describe("AnalysisToolbar", () => {
     expect(handleSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it("renders Wikipedia, ES, and Maps links for both stations", () => {
+  it("resets and selects all 3 channels back when unselecting the last remaining channel", () => {
+    const handleChange = vi.fn();
+    render(
+      <SettingsProvider>
+        <AnalysisToolbar
+          filters={{
+            ...INITIAL_FILTERS,
+            types: ["temperature"], // only 1 channel active
+          }}
+          onChange={handleChange}
+          onSubmit={vi.fn()}
+          loading={false}
+        />
+      </SettingsProvider>,
+    );
+
+    // Clicking temperature (the only remaining active channel) should reset to all 3
+    const tempBtn = screen.getByTitle(/Air Temperature/i);
+    fireEvent.click(tempBtn);
+
+    expect(handleChange).toHaveBeenCalledWith(
+      expect.objectContaining({ types: ["temperature", "pressure", "speed"] }),
+    );
+  });
+
+  it("calls onOpenMap when the Polar Map button is clicked", () => {
+    const handleOpenMap = vi.fn();
     render(
       <SettingsProvider>
         <AnalysisToolbar
@@ -83,17 +109,13 @@ describe("AnalysisToolbar", () => {
           onChange={vi.fn()}
           onSubmit={vi.fn()}
           loading={false}
+          onOpenMap={handleOpenMap}
         />
       </SettingsProvider>,
     );
 
-    const wikiLinks = screen.getAllByRole("link", { name: /Wikipedia/i });
-    expect(wikiLinks.length).toBeGreaterThanOrEqual(2);
-
-    const esLinks = screen.getAllByRole("link", { name: /ES/i });
-    expect(esLinks.length).toBeGreaterThanOrEqual(2);
-
-    const mapsLinks = screen.getAllByRole("link", { name: /Maps/i });
-    expect(mapsLinks.length).toBeGreaterThanOrEqual(2);
+    const mapBtn = screen.getByRole("button", { name: /Polar Map/i });
+    fireEvent.click(mapBtn);
+    expect(handleOpenMap).toHaveBeenCalledTimes(1);
   });
 });

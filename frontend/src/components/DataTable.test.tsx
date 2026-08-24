@@ -41,9 +41,9 @@ describe("DataTable", () => {
     expect(screen.getAllByText("10 Feb 2026").length).toBe(2);
     expect(screen.getByText("01:00")).toBeInTheDocument();
     expect(screen.getByText("02:00")).toBeInTheDocument();
-    expect(screen.getByText("-1.4")).toBeInTheDocument();
-    expect(screen.getByText("980.4")).toBeInTheDocument();
-    expect(screen.getByText("8.5")).toBeInTheDocument();
+    expect(screen.getByText("-1.35")).toBeInTheDocument();
+    expect(screen.getByText("980.40")).toBeInTheDocument();
+    expect(screen.getByText("8.50")).toBeInTheDocument();
   });
 
   it("renders station column for raw aggregation", () => {

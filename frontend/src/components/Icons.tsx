@@ -538,5 +538,66 @@ export function IconRadar({ size = 16, ...props }: IconProps) {
   );
 }
 
+export function IconChevronUp({ size = 16, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="m18 15-6-6-6 6" />
+    </svg>
+  );
+}
 
+export function IconMap({ size = 16, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+      <line x1="9" y1="3" x2="9" y2="18" />
+      <line x1="15" y1="6" x2="15" y2="21" />
+    </svg>
+  );
+}
 
+export function IconTelemetryQuery({ size = 36, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M4.93 4.93a10 10 0 0 1 14.14 0" />
+      <path d="M7.76 7.76a6 6 0 0 1 8.48 0" />
+      <path d="M10.59 10.59a2 2 0 0 1 2.82 0" />
+      <line x1="12" y1="12.5" x2="12" y2="21" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <path d="M8 21h8" />
+    </svg>
+  );
+}

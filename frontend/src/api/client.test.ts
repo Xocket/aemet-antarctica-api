@@ -20,7 +20,7 @@ describe("observationsPath", () => {
     expect(path).toBe(
       "/api/v1/observations?station=juan_carlos_i" +
         "&start=2026-02-10T00%3A00%3A00&end=2026-02-11T00%3A00%3A00" +
-        "&aggregation=hourly&tz=UTC",
+        "&aggregation=hourly&tz=UTC&limit=100000",
     );
   });
 

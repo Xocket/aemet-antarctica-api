@@ -28,8 +28,8 @@ interface PolarMapProps {
   };
 }
 
-const WIDTH = 640;
-const HEIGHT = 260;
+const WIDTH = 960;
+const HEIGHT = 460;
 
 const featureCollection = southShetlandData as unknown as ExtendedFeatureCollection;
 

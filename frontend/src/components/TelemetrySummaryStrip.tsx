@@ -6,6 +6,7 @@
 
 import { useMemo } from "react";
 
+import { useSettings } from "../context/SettingsContext";
 import type { Meta, Metric, Row } from "../types/api";
 import { POLAR_STATIONS } from "../types/stations";
 
@@ -20,6 +21,7 @@ export function TelemetrySummaryStrip({
   rows,
   queryDurationMs,
 }: TelemetrySummaryStripProps) {
+  const { decimalPrecision } = useSettings();
   const stationInfo = POLAR_STATIONS[meta.station] || POLAR_STATIONS.juan_carlos_i;
 
   // Calculate factual statistical aggregates for each active channel
@@ -83,12 +85,12 @@ export function TelemetrySummaryStrip({
               <span className="stat-channel-unit font-tabular">°C</span>
             </div>
             <div className="stat-primary-value font-tabular">
-              {stats.temp.latest.toFixed(1)} <span className="value-unit">°C</span>
+              {stats.temp.latest.toFixed(decimalPrecision)} <span className="value-unit">°C</span>
             </div>
             <div className="stat-sub-row font-tabular">
-              <span>Min: <strong>{stats.temp.min.toFixed(1)}</strong></span>
-              <span>Avg: <strong>{stats.temp.mean.toFixed(1)}</strong></span>
-              <span>Max: <strong>{stats.temp.max.toFixed(1)}</strong></span>
+              <span>Min: <strong>{stats.temp.min.toFixed(decimalPrecision)}</strong></span>
+              <span>Avg: <strong>{stats.temp.mean.toFixed(decimalPrecision)}</strong></span>
+              <span>Max: <strong>{stats.temp.max.toFixed(decimalPrecision)}</strong></span>
             </div>
           </div>
         ) : null}
@@ -101,12 +103,12 @@ export function TelemetrySummaryStrip({
               <span className="stat-channel-unit font-tabular">hPa</span>
             </div>
             <div className="stat-primary-value font-tabular">
-              {stats.pres.latest.toFixed(1)} <span className="value-unit">hPa</span>
+              {stats.pres.latest.toFixed(decimalPrecision)} <span className="value-unit">hPa</span>
             </div>
             <div className="stat-sub-row font-tabular">
-              <span>Min: <strong>{stats.pres.min.toFixed(1)}</strong></span>
-              <span>Avg: <strong>{stats.pres.mean.toFixed(1)}</strong></span>
-              <span>Max: <strong>{stats.pres.max.toFixed(1)}</strong></span>
+              <span>Min: <strong>{stats.pres.min.toFixed(decimalPrecision)}</strong></span>
+              <span>Avg: <strong>{stats.pres.mean.toFixed(decimalPrecision)}</strong></span>
+              <span>Max: <strong>{stats.pres.max.toFixed(decimalPrecision)}</strong></span>
             </div>
           </div>
         ) : null}
@@ -119,12 +121,12 @@ export function TelemetrySummaryStrip({
               <span className="stat-channel-unit font-tabular">m/s</span>
             </div>
             <div className="stat-primary-value font-tabular">
-              {stats.wind.latest.toFixed(1)} <span className="value-unit">m/s</span>
+              {stats.wind.latest.toFixed(decimalPrecision)} <span className="value-unit">m/s</span>
             </div>
             <div className="stat-sub-row font-tabular">
-              <span>Min: <strong>{stats.wind.min.toFixed(1)}</strong></span>
-              <span>Avg: <strong>{stats.wind.mean.toFixed(1)}</strong></span>
-              <span>Max: <strong>{stats.wind.max.toFixed(1)}</strong></span>
+              <span>Min: <strong>{stats.wind.min.toFixed(decimalPrecision)}</strong></span>
+              <span>Avg: <strong>{stats.wind.mean.toFixed(decimalPrecision)}</strong></span>
+              <span>Max: <strong>{stats.wind.max.toFixed(decimalPrecision)}</strong></span>
             </div>
           </div>
         ) : null}

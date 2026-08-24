@@ -19,7 +19,11 @@ export function TypeChips({ selectedTypes, onChange, disabled }: TypeChipsProps)
   const toggleMetric = (metric: Metric) => {
     if (disabled) return;
     if (selectedTypes.includes(metric)) {
-      onChange(selectedTypes.filter((m) => m !== metric));
+      if (selectedTypes.length === 1) {
+        onChange(["temperature", "pressure", "speed"]);
+      } else {
+        onChange(selectedTypes.filter((m) => m !== metric));
+      }
     } else {
       onChange([...selectedTypes, metric]);
     }

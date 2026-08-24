@@ -1,6 +1,6 @@
 /** Metric Charting component featuring Small Multiples (default) and Combined Overlay mode. */
 
-import { useMemo } from "react";
+import React, { useMemo } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -123,47 +123,122 @@ function calculateStats(rows: Row[], metric: Metric, precision: DecimalPrecision
   };
 }
 
+function downsampleForChart(rows: Row[], targetCount = 600): Row[] {
+  if (rows.length <= targetCount) return rows;
+
+  const result: Row[] = [rows[0]]; // keep first
+  const bucketSize = (rows.length - 2) / (targetCount - 2);
+
+  for (let i = 0; i < targetCount - 2; i++) {
+    const startIdx = Math.floor(i * bucketSize) + 1;
+    const endIdx = Math.min(Math.floor((i + 1) * bucketSize) + 1, rows.length - 1);
+    const midIdx = Math.floor((startIdx + endIdx) / 2);
+    if (midIdx < rows.length - 1) {
+      result.push(rows[midIdx]);
+    }
+  }
+
+  result.push(rows[rows.length - 1]); // keep last
+  return result;
+}
+
+function generateChartTicks(chartRows: Row[]): string[] {
+  if (chartRows.length <= 8) {
+    return chartRows.map((r) => r.datetime);
+  }
+  const tickCount = 6;
+  const step = (chartRows.length - 1) / (tickCount - 1);
+  const ticks: string[] = [];
+  const seen = new Set<string>();
+
+  for (let i = 0; i < tickCount; i++) {
+    const idx = Math.min(Math.round(i * step), chartRows.length - 1);
+    const dt = chartRows[idx].datetime;
+    if (!seen.has(dt)) {
+      seen.add(dt);
+      ticks.push(dt);
+    }
+  }
+  return ticks;
+}
+
 function formatChartTick(
   isoString: string,
   timeFormat: TimeFormat,
-  rows: Row[],
+  diffDays: number,
 ): string {
   if (!isoString) return "";
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return isoString;
 
-  if (rows.length < 2) return formatDateTime(isoString, timeFormat);
-  const first = new Date(rows[0].datetime);
-  const last = new Date(rows[rows.length - 1].datetime);
-  const diffDays = Math.abs(last.getTime() - first.getTime()) / (1000 * 3600 * 24);
-
-  // Multi-month/multi-year: format as "Feb 26", "Mar 26"
-  if (diffDays > 45) {
+  // Multi-year/multi-month (e.g. 1 year of data): format as "Jul 2026", "Aug 2026"
+  if (diffDays > 180) {
     return new Intl.DateTimeFormat("en-GB", {
       month: "short",
-      year: "2-digit",
-      timeZone: "Europe/Madrid",
+      year: "numeric",
     }).format(date);
   }
-  // Multi-day: format as "10 Feb", "11 Feb"
+  // Medium range (15 - 180 days): format as "15 Jul", "1 Aug"
+  if (diffDays > 15) {
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+    }).format(date);
+  }
+  // Multi-day (2 - 15 days): format as "10 Feb", "11 Feb"
   if (diffDays > 2) {
     return new Intl.DateTimeFormat("en-GB", {
       day: "numeric",
       month: "short",
-      timeZone: "Europe/Madrid",
     }).format(date);
   }
   // Within 1-2 days: format as "14:00"
   return formatTime(isoString, timeFormat);
 }
 
-export function MetricCharts({ rows, types }: MetricChartsProps) {
+export const MetricCharts = React.memo(function MetricCharts({ rows, types }: MetricChartsProps) {
   const { chartViewMode, setChartViewMode, timeFormat, decimalPrecision } = useSettings();
 
-  const activeMetrics = useMemo(() => {
+  // Fetched metrics available in dataset
+  const fetchedMetrics = useMemo(() => {
     return types.length > 0 ? types : (["temperature", "pressure", "speed"] as Metric[]);
   }, [types]);
 
+  // Local visible metrics state for instant interactive chart filtering
+  const [visibleMetrics, setVisibleMetrics] = React.useState<Metric[]>(fetchedMetrics);
+
+  // Sync visible metrics when fetched types change
+  React.useEffect(() => {
+    setVisibleMetrics(fetchedMetrics);
+  }, [fetchedMetrics]);
+
+  const toggleVisibleMetric = (metric: Metric) => {
+    if (!fetchedMetrics.includes(metric)) return;
+    setVisibleMetrics((prev) => {
+      if (prev.includes(metric)) {
+        // If unselecting the last visible metric, reset to all fetched metrics
+        if (prev.length === 1) return fetchedMetrics;
+        return prev.filter((m) => m !== metric);
+      }
+      return [...prev, metric];
+    });
+  };
+
+  const activeMetrics = useMemo(() => {
+    return visibleMetrics.filter((m) => fetchedMetrics.includes(m));
+  }, [visibleMetrics, fetchedMetrics]);
+
+  // Downsample to max 600 points for 60fps charting performance
+  const chartData = useMemo(() => downsampleForChart(rows, 600), [rows]);
+
+  const diffDays = useMemo(() => {
+    if (rows.length < 2) return 1;
+    const first = new Date(rows[0].datetime);
+    const last = new Date(rows[rows.length - 1].datetime);
+    return Math.max(1, Math.abs(last.getTime() - first.getTime()) / (1000 * 3600 * 24));
+  }, [rows]);
+
+  const chartTicks = useMemo(() => generateChartTicks(chartData), [chartData]);
   const showDots = rows.length <= 35;
 
   if (rows.length === 0) {
@@ -174,24 +249,50 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
     <div className="charts-container" data-testid="metric-charts">
       <div className="charts-toolbar">
         <div className="charts-title-group">
-          <h3 className="charts-heading">Timeseries Readout</h3>
+          <h3 className="charts-heading">Timeseries Visualizer</h3>
           <span className="charts-subheading">
-            {chartViewMode === "small-multiples"
-              ? "Small Multiples (Calibrated Independent Scales)"
-              : "Overlay View"}
+            {chartViewMode === "overlay"
+              ? "Overlay View (Synchronized Multi-Axis)"
+              : "Small Multiples (Calibrated Independent Scales)"}
+            {rows.length > 1000 ? ` · Optimized (${rows.length.toLocaleString("en-GB")} records)` : ""}
           </span>
         </div>
 
+        {/* Interactive Channel Filters for Graph View (Bonus 4) */}
+        <div className="chart-series-filter-group" role="group" aria-label="Toggle visible chart series">
+          {(["temperature", "pressure", "speed"] as Metric[]).map((metric) => {
+            const isFetched = fetchedMetrics.includes(metric);
+            const isVisible = isFetched && visibleMetrics.includes(metric);
+            const color = METRIC_COLORS[metric];
+            const label = METRIC_LABELS[metric];
+            const unit = METRIC_UNITS[metric];
+
+            return (
+              <button
+                key={metric}
+                type="button"
+                className={`chart-series-filter-btn metric-${metric} ${isVisible ? "active" : ""} ${!isFetched ? "disabled-metric" : ""}`}
+                onClick={() => toggleVisibleMetric(metric)}
+                disabled={!isFetched}
+                title={
+                  !isFetched
+                    ? `${label} was not requested in this query`
+                    : `Click to ${isVisible ? "hide" : "show"} ${label} series`
+                }
+              >
+                <svg className="chip-bg-landscape" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0,30 L0,16 Q30,6 60,18 T100,10 L100,30 Z" fill="currentColor" opacity="0.25" />
+                </svg>
+                <span className="series-dot" style={{ backgroundColor: color.primary }} />
+                <span>{label}</span>
+                <span className="series-unit font-tabular">({unit})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* View Mode Toggle: Overlay on Left (Default), Small Multiples on Right (Bonus 3) */}
         <div className="chart-view-toggle">
-          <button
-            type="button"
-            className={`view-toggle-btn ${chartViewMode === "small-multiples" ? "active" : ""}`}
-            onClick={() => setChartViewMode("small-multiples")}
-            title="Small Multiples (Recommended: Independent Calibrated Scales)"
-          >
-            <IconLayoutGrid size={14} />
-            <span>Small Multiples</span>
-          </button>
           <button
             type="button"
             className={`view-toggle-btn ${chartViewMode === "overlay" ? "active" : ""}`}
@@ -200,6 +301,15 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
           >
             <IconLayers size={14} />
             <span>Overlay View</span>
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn ${chartViewMode === "small-multiples" ? "active" : ""}`}
+            onClick={() => setChartViewMode("small-multiples")}
+            title="Small Multiples (Independent Calibrated Scales)"
+          >
+            <IconLayoutGrid size={14} />
+            <span>Small Multiples</span>
           </button>
         </div>
       </div>
@@ -242,7 +352,7 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                 <div className="mini-chart-body">
                   <ResponsiveContainer width="100%" height={165}>
                     <LineChart
-                      data={rows}
+                      data={chartData}
                       syncId="aemet-antarctica-sync"
                       margin={{ top: 10, right: 20, left: 10, bottom: 5 }}
                     >
@@ -253,10 +363,12 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
                       />
                       <XAxis
                         dataKey="datetime"
-                        tickFormatter={(val) => formatChartTick(val, timeFormat, rows)}
+                        ticks={chartTicks}
+                        tickFormatter={(val) => formatChartTick(val, timeFormat, diffDays)}
                         stroke="var(--color-text-muted)"
                         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                         tickLine={false}
+                        minTickGap={35}
                       />
                       <YAxis
                         domain={domain}
@@ -292,15 +404,17 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
         <div className="overlay-chart-card">
           <ResponsiveContainer width="100%" height={320}>
             <LineChart
-              data={rows}
+              data={chartData}
               margin={{ top: 10, right: 25, left: 10, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" />
               <XAxis
                 dataKey="datetime"
-                tickFormatter={(val) => formatChartTick(val, timeFormat, rows)}
+                ticks={chartTicks}
+                tickFormatter={(val) => formatChartTick(val, timeFormat, diffDays)}
                 stroke="var(--color-text-muted)"
                 tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
+                minTickGap={35}
               />
               <YAxis
                 yAxisId="temp"
@@ -373,4 +487,4 @@ export function MetricCharts({ rows, types }: MetricChartsProps) {
       )}
     </div>
   );
-}
+});

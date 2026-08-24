@@ -41,6 +41,7 @@ export function observationsPath(filters: QueryFilters, format: "json" | "csv"):
   });
   const tz = filters.tz.trim();
   if (tz) params.set("tz", tz);
+  params.set("limit", "100000");
   if (filters.types.length > 0 && filters.types.length < 3) {
     filters.types.forEach((type) => params.append("types", type));
   }

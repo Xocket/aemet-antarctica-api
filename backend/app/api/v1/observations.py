@@ -77,7 +77,7 @@ async def list_observations(
         Query(description="temperature, pressure, speed — repeatable; omit for all"),
     ] = _TYPES_DEFAULT,
     format: Annotated[OutputFormat, Query(description="json | csv")] = OutputFormat.JSON,
-    limit: Annotated[int, Query(ge=1, le=50_000)] = 10_000,
+    limit: Annotated[int, Query(ge=1, le=100_000)] = 100_000,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Response:
     request = build_observations_request(station, start, end, tz, aggregation, types)

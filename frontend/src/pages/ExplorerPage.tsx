@@ -10,7 +10,7 @@ import { DataTable } from "../components/DataTable";
 import { DownloadSplitButton } from "../components/DownloadSplitButton";
 import { FeasibilityPanel } from "../components/FeasibilityPanel";
 import { Header } from "../components/Header";
-import { IconAlertTriangle, IconInfo, IconWind } from "../components/Icons";
+import { IconAlertTriangle, IconInfo, IconTelemetryQuery } from "../components/Icons";
 import { LocationMapModal } from "../components/LocationMapModal";
 import { MetricCharts } from "../components/MetricCharts";
 import { QueryProgressBar } from "../components/QueryProgressBar";
@@ -24,6 +24,7 @@ export function ExplorerPage() {
   const { settings } = useSettings();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Default initial query filters
   const initialFilters = useMemo<QueryFilters>(
@@ -76,9 +77,8 @@ export function ExplorerPage() {
   const isFetching = status === "loading";
   const isError = status === "error";
 
-  // While streaming a raw (aggregation=none) query, show the rows that have
-  // already arrived instead of an empty shell.
-  const livePreviewActive = isFetching && isStreaming && armedFilters?.aggregation === "none";
+  // While streaming, show the rows that have already arrived instead of an empty shell.
+  const livePreviewActive = isFetching && (previewRows.length > 0);
   const effectiveRows: Row[] = response?.data ?? (livePreviewActive ? previewRows : []);
   const effectiveTypes: Metric[] =
     response?.meta.types ??
@@ -88,14 +88,23 @@ export function ExplorerPage() {
   const effectiveAggregation = response?.meta.aggregation ?? armedFilters?.aggregation ?? "none";
   const recordsSoFar = progress?.records_so_far ?? previewRows.length;
 
+  // Auto-collapse header and station selector upwards the moment data appears
+  useEffect(() => {
+    if (effectiveRows.length > 0) {
+      setIsCollapsed(true);
+    }
+  }, [effectiveRows.length]);
+
   return (
     <div className="scientific-portal-layout">
-      {/* 1. Global Application Header */}
-      <Header
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        isSettingsOpen={isSettingsOpen}
-        timezone={filters.tz}
-      />
+      {/* 1. Global Application Header (Collapsible) */}
+      {!isCollapsed && (
+        <Header
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          isSettingsOpen={isSettingsOpen}
+          timezone={filters.tz}
+        />
+      )}
 
       {/* Settings Slide-Over Drawer */}
       <SettingsDrawer
@@ -112,7 +121,7 @@ export function ExplorerPage() {
         disabled={isFetching}
       />
 
-      {/* 2. Unified Analysis Control Surface */}
+      {/* 2. Unified Analysis Control Surface with Upward Collapse support */}
       <AnalysisToolbar
         filters={filters}
         onChange={setFilters}
@@ -120,6 +129,9 @@ export function ExplorerPage() {
         onCancel={handleCancelQuery}
         loading={isFetching}
         onOpenMap={() => setIsMapModalOpen(true)}
+        isCollapsed={isCollapsed}
+        onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
+        hasData={effectiveRows.length > 0 || !!response}
       />
 
       {/* 2.5 Full-width query progress rail (streaming queries only) */}
@@ -160,7 +172,7 @@ export function ExplorerPage() {
         {status === "idle" && !armedFilters ? (
           <div className="telemetry-empty-surface" data-testid="state-idle">
             <div className="empty-watermark-icon">
-              <IconWind size={36} />
+              <IconTelemetryQuery size={42} />
             </div>
             <h2 className="empty-heading">Ready for Telemetry Query</h2>
             <p className="empty-explanation">

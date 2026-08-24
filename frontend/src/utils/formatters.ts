@@ -25,7 +25,7 @@ export const METRIC_COLORS: Record<Metric, { primary: string; secondary: string 
 export function formatMetric(
   value: number | null | undefined,
   _metric?: Metric,
-  precision: DecimalPrecision = 1,
+  precision: DecimalPrecision = 2,
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
@@ -33,11 +33,11 @@ export function formatMetric(
   return value.toFixed(precision);
 }
 
-/** Format metric with unit appended (e.g. "-4.2 °C"). */
+/** Format metric with unit appended (e.g. "-4.25 °C"). */
 export function formatMetricWithUnit(
   value: number | null | undefined,
   metric: Metric,
-  precision: DecimalPrecision = 1,
+  precision: DecimalPrecision = 2,
 ): string {
   const formatted = formatMetric(value, metric, precision);
   if (formatted === "—") return "—";

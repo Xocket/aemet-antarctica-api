@@ -16,10 +16,10 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: "dark",
+  theme: "light",
   timeFormat: "24h",
-  decimalPrecision: 1,
+  decimalPrecision: 2,
   defaultStation: "juan_carlos_i",
   defaultAggregation: "hourly",
-  chartViewMode: "small-multiples",
+  chartViewMode: "overlay",
 };

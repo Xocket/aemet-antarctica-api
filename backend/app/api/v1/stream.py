@@ -141,11 +141,10 @@ async def _event_generator(
                     "cache_hit": chunk_result.cache.hit,
                 },
             )
-            if request.aggregation is Aggregation.NONE:
-                yield _sse(
-                    "data",
-                    {"rows": [row.as_dict() for row in chunk_result.rows]},
-                )
+            yield _sse(
+                "data",
+                {"rows": [row.as_dict() for row in chunk_result.rows]},
+            )
 
         # All chunks are persisted: mark the full span covered so the final
         # read is a pure cache hit (no re-fetch of the whole range).
@@ -203,7 +202,7 @@ async def stream_observations(
         list[Metric],
         Query(description="temperature, pressure, speed — repeatable; omit for all"),
     ] = _TYPES_DEFAULT,
-    limit: Annotated[int, Query(ge=1, le=50_000)] = 10_000,
+    limit: Annotated[int, Query(ge=1, le=100_000)] = 100_000,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> StreamingResponse:
     request = build_observations_request(station, start, end, tz, aggregation, types)

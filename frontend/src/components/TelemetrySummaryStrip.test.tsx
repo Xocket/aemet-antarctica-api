@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { SettingsProvider } from "../context/SettingsContext";
 import type { Meta, Row } from "../types/api";
 import { TelemetrySummaryStrip } from "./TelemetrySummaryStrip";
 
@@ -46,11 +47,13 @@ const SAMPLE_ROWS: Row[] = [
 describe("TelemetrySummaryStrip", () => {
   it("renders factual station metadata, aggregates, and cache indicator", () => {
     render(
-      <TelemetrySummaryStrip
-        meta={SAMPLE_META}
-        rows={SAMPLE_ROWS}
-        queryDurationMs={12}
-      />,
+      <SettingsProvider>
+        <TelemetrySummaryStrip
+          meta={SAMPLE_META}
+          rows={SAMPLE_ROWS}
+          queryDurationMs={12}
+        />
+      </SettingsProvider>,
     );
 
     expect(screen.getByTestId("telemetry-summary-strip")).toBeInTheDocument();

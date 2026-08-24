@@ -9,7 +9,7 @@ import {
   type SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import { useSettings } from "../context/SettingsContext";
 import type { Aggregation, Metric, Row } from "../types/api";
@@ -31,7 +31,7 @@ interface DataTableProps {
 
 const columnHelper = createColumnHelper<Row>();
 
-export function DataTable({ rows, aggregation, types }: DataTableProps) {
+export const DataTable = React.memo(function DataTable({ rows, aggregation, types }: DataTableProps) {
   const { timeFormat, decimalPrecision } = useSettings();
 
   // DEFAULT SORT: Chronological ascending by date (earliest first)
@@ -224,17 +224,45 @@ export function DataTable({ rows, aggregation, types }: DataTableProps) {
               className="page-btn"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
+              title="Previous Page"
             >
               ‹ Prev
             </button>
-            <span className="page-current font-tabular">
-              Page {pageIndex + 1} of {pageCount}
-            </span>
+
+            <div className="page-jump-container font-tabular">
+              <span>Page</span>
+              <input
+                type="number"
+                min={1}
+                max={pageCount}
+                defaultValue={pageIndex + 1}
+                key={pageIndex}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    const val = Number((e.target as HTMLInputElement).value);
+                    if (val >= 1 && val <= pageCount) {
+                      table.setPageIndex(val - 1);
+                    }
+                  }
+                }}
+                onBlur={(e) => {
+                  const val = Number(e.target.value);
+                  if (val >= 1 && val <= pageCount) {
+                    table.setPageIndex(val - 1);
+                  }
+                }}
+                className="page-jump-input font-tabular"
+                aria-label="Page number input"
+              />
+              <span>of <strong>{pageCount}</strong></span>
+            </div>
+
             <button
               type="button"
               className="page-btn"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
+              title="Next Page"
             >
               Next ›
             </button>
@@ -243,4 +271,4 @@ export function DataTable({ rows, aggregation, types }: DataTableProps) {
       </div>
     </div>
   );
-}
+});

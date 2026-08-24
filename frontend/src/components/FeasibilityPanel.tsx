@@ -1,7 +1,8 @@
 /** GS Inima Wind Energy Feasibility Study Engineering Panel. */
 
-import { useMemo } from "react";
+import React, { useMemo } from "react";
 
+import { useSettings } from "../context/SettingsContext";
 import type { Row } from "../types/api";
 import { formatMetric } from "../utils/formatters";
 import { IconWind } from "./Icons";
@@ -11,7 +12,9 @@ interface FeasibilityPanelProps {
   stationLabel: string;
 }
 
-export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) {
+export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) {
+  const { decimalPrecision } = useSettings();
+
   const stats = useMemo(() => {
     if (rows.length === 0) return null;
 
@@ -35,12 +38,10 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
     const avgTemp = temps.length > 0 ? temps.reduce((a, b) => a + b, 0) / temps.length : 0;
     const avgPres = pressures.length > 0 ? pressures.reduce((a, b) => a + b, 0) / pressures.length : 990;
 
-    // Air density from the ideal gas law using measured station conditions.
+    // Air density from the ideal gas law using measured station conditions: rho = P / (R_spec * T)
     const rhoApprox = (avgPres * 100) / (287.05 * (avgTemp + 273.15));
 
-    // Mean wind power density: average of the instantaneous densities
-    // 0.5·ρ·v³ over the samples — NOT 0.5·ρ·(mean v)³, which understates
-    // the energy flux (Jensen's inequality: E[v³] ≥ (E[v])³).
+    // Mean wind power density: average of instantaneous 0.5 * rho * v^3 over all samples (Jensen's inequality)
     const powerDensity =
       speeds.length > 0
         ? speeds.reduce((sum, v) => sum + 0.5 * rhoApprox * v ** 3, 0) / speeds.length
@@ -54,6 +55,17 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
     const galeCount = speeds.filter((s) => s > 15).length;
     const galePct = speeds.length > 0 ? (galeCount / speeds.length) * 100 : 0;
 
+    // IEC Wind Resource Classification
+    let iecClass = "Class III (Moderate)";
+    let iecBadge = "Moderate Yield";
+    if (avgSpeed >= 8.5) {
+      iecClass = "IEC Class I (High Wind Regime)";
+      iecBadge = "Exceptional Polar Resource";
+    } else if (avgSpeed >= 7.5) {
+      iecClass = "IEC Class II (Medium-High)";
+      iecBadge = "High Feasibility";
+    }
+
     return {
       avgSpeed,
       maxSpeed,
@@ -64,73 +76,125 @@ export function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) 
       subZeroPct,
       galePct,
       rhoApprox,
+      iecClass,
+      iecBadge,
     };
   }, [rows]);
 
   if (!stats) return null;
 
   return (
-    <div className="feasibility-card" data-testid="feasibility-panel">
+    <section className="feasibility-card" data-testid="feasibility-panel" aria-label="Wind Energy Feasibility Study">
       <div className="feasibility-header">
         <div className="feasibility-title-row">
-          <IconWind size={22} className="turbine-icon-svg" />
+          <div className="feasibility-icon-badge">
+            <IconWind size={22} className="turbine-icon-svg" />
+          </div>
           <div>
-            <h3 className="feasibility-title">Wind Energy Generation Feasibility Assessment</h3>
+            <div className="feasibility-heading-line">
+              <h3 className="feasibility-title">Wind Energy Generation Feasibility Assessment</h3>
+              <span className="feasibility-iec-badge font-tabular">{stats.iecClass}</span>
+            </div>
             <p className="feasibility-subtitle">
               Engineering parameters derived for GS Inima Antarctic Wind Farm study · {stationLabel}
             </p>
           </div>
         </div>
-        <div className="feasibility-tag">
-          <span>Feasibility Study Analytics</span>
+        <div className="feasibility-tag font-tabular">
+          <span className="feasibility-status-dot" />
+          <span>{stats.iecBadge}</span>
         </div>
       </div>
 
       <div className="feasibility-grid">
         {/* Metric 1: Mean Velocity */}
-        <div className="feasibility-metric">
-          <span className="feasibility-metric-label">MEAN WIND VELOCITY</span>
-          <span className="feasibility-metric-val font-tabular">
-            {formatMetric(stats.avgSpeed, "speed", 2)} <small>m/s</small>
-          </span>
-          <span className="feasibility-metric-sub">
-            Max 10-min Mean Wind: <strong>{formatMetric(stats.maxSpeed, "speed", 1)} m/s</strong>
-          </span>
+        <div className="feasibility-metric-card">
+          <div className="feasibility-metric-head">
+            <span className="feasibility-metric-label">MEAN WIND VELOCITY</span>
+            <span className="feasibility-metric-tag font-tabular">hub height calc</span>
+          </div>
+          <div className="feasibility-metric-main font-tabular">
+            <span className="metric-huge-num">{formatMetric(stats.avgSpeed, "speed", decimalPrecision)}</span>
+            <span className="metric-unit-text">m/s</span>
+          </div>
+          {/* Visual Wind Speed Bar: 0 to 25 m/s */}
+          <div className="feasibility-progress-track" title={`Mean wind: ${stats.avgSpeed.toFixed(2)} m/s`}>
+            <div
+              className="feasibility-progress-fill speed-fill"
+              style={{ width: `${Math.min(100, Math.max(5, (stats.avgSpeed / 25) * 100))}%` }}
+            />
+          </div>
+          <div className="feasibility-metric-footer font-tabular">
+            <span>Peak 10-min Wind: <strong>{formatMetric(stats.maxSpeed, "speed", decimalPrecision)} m/s</strong></span>
+          </div>
         </div>
 
         {/* Metric 2: Estimated Power Density */}
-        <div className="feasibility-metric">
-          <span className="feasibility-metric-label">MEAN POWER DENSITY</span>
-          <span className="feasibility-metric-val font-tabular">
-            {stats.powerDensity.toFixed(0)} <small>W/m²</small>
-          </span>
-          <span className="feasibility-metric-sub">
-            Air Density (ρ): <strong>{stats.rhoApprox.toFixed(3)} kg/m³</strong>
-          </span>
+        <div className="feasibility-metric-card">
+          <div className="feasibility-metric-head">
+            <span className="feasibility-metric-label">WIND POWER DENSITY (WPD)</span>
+            <span className="feasibility-metric-tag font-tabular">0.5·ρ·E[v³]</span>
+          </div>
+          <div className="feasibility-metric-main font-tabular">
+            <span className="metric-huge-num">{stats.powerDensity.toFixed(0)}</span>
+            <span className="metric-unit-text">W/m²</span>
+          </div>
+          {/* Visual Power Density Bar */}
+          <div className="feasibility-progress-track" title={`Power density: ${stats.powerDensity.toFixed(0)} W/m²`}>
+            <div
+              className="feasibility-progress-fill power-fill"
+              style={{ width: `${Math.min(100, Math.max(5, (stats.powerDensity / 1500) * 100))}%` }}
+            />
+          </div>
+          <div className="feasibility-metric-footer font-tabular">
+            <span>Air Density (ρ): <strong>{stats.rhoApprox.toFixed(3)} kg/m³</strong></span>
+          </div>
         </div>
 
         {/* Metric 3: Sub-zero De-icing Window */}
-        <div className="feasibility-metric">
-          <span className="feasibility-metric-label">SUB-ZERO EXPOSURE</span>
-          <span className="feasibility-metric-val font-tabular">
-            {stats.subZeroPct.toFixed(1)}% <small>of window</small>
-          </span>
-          <span className="feasibility-metric-sub">
-            Min Temperature: <strong>{formatMetric(stats.minTemp, "temperature", 1)} °C</strong>
-          </span>
+        <div className="feasibility-metric-card">
+          <div className="feasibility-metric-head">
+            <span className="feasibility-metric-label">SUB-ZERO DE-ICING EXPOSURE</span>
+            <span className="feasibility-metric-tag font-tabular">T &lt; 0°C</span>
+          </div>
+          <div className="feasibility-metric-main font-tabular">
+            <span className="metric-huge-num">{stats.subZeroPct.toFixed(1)}</span>
+            <span className="metric-unit-text">% window</span>
+          </div>
+          {/* Visual Subzero Percentage Bar */}
+          <div className="feasibility-progress-track" title={`Sub-zero exposure: ${stats.subZeroPct.toFixed(1)}%`}>
+            <div
+              className="feasibility-progress-fill temp-fill"
+              style={{ width: `${Math.min(100, Math.max(5, stats.subZeroPct))}%` }}
+            />
+          </div>
+          <div className="feasibility-metric-footer font-tabular">
+            <span>Min: <strong>{formatMetric(stats.minTemp, "temperature", decimalPrecision)} °C</strong> · Avg: <strong>{formatMetric(stats.avgTemp, "temperature", decimalPrecision)} °C</strong></span>
+          </div>
         </div>
 
         {/* Metric 4: High-Wind Cut-out Risk */}
-        <div className="feasibility-metric">
-          <span className="feasibility-metric-label">GALE CUT-OUT RISK (&gt;15 m/s)</span>
-          <span className="feasibility-metric-val font-tabular">
-            {stats.galePct.toFixed(1)}% <small>duration</small>
-          </span>
-          <span className="feasibility-metric-sub">
-            Mean Station Pressure: <strong>{formatMetric(stats.avgPres, "pressure", 1)} hPa</strong>
-          </span>
+        <div className="feasibility-metric-card">
+          <div className="feasibility-metric-head">
+            <span className="feasibility-metric-label">GALE CUT-OUT RISK</span>
+            <span className="feasibility-metric-tag font-tabular">v &gt; 15 m/s</span>
+          </div>
+          <div className="feasibility-metric-main font-tabular">
+            <span className="metric-huge-num">{stats.galePct.toFixed(1)}</span>
+            <span className="metric-unit-text">% time</span>
+          </div>
+          {/* Visual Gale Risk Bar */}
+          <div className="feasibility-progress-track" title={`Gale duration: ${stats.galePct.toFixed(1)}%`}>
+            <div
+              className="feasibility-progress-fill gale-fill"
+              style={{ width: `${Math.min(100, Math.max(3, stats.galePct))}%` }}
+            />
+          </div>
+          <div className="feasibility-metric-footer font-tabular">
+            <span>Mean Station Pres: <strong>{formatMetric(stats.avgPres, "pressure", decimalPrecision)} hPa</strong></span>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
-}
+});

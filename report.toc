@@ -1,0 +1,10 @@
+\contentsline {section}{\numberline {1}Executive summary}{2}{section.1}%
+\contentsline {section}{\numberline {2}Requirements analysis and traceability}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Interpretation decisions worth highlighting}{3}{subsection.2.1}%
+\contentsline {section}{\numberline {3}Architecture}{4}{section.3}%
+\contentsline {section}{\numberline {4}Time zones and DST in depth}{5}{section.4}%
+\contentsline {section}{\numberline {5}Protecting the upstream (Part 2)}{5}{section.5}%
+\contentsline {section}{\numberline {6}Beyond the brief: streaming queries and an operational log tail}{6}{section.6}%
+\contentsline {section}{\numberline {7}Testing strategy}{6}{section.7}%
+\contentsline {section}{\numberline {8}Decisions and rejected alternatives}{7}{section.8}%
+\contentsline {section}{\numberline {9}Known limitations and future work}{7}{section.9}%

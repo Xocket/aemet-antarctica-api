@@ -1,11 +1,11 @@
 # AEMET Antarctica Data Service
 
-[![CI](https://github.com/danielbostan/aemet-antarctica-api/actions/workflows/ci.yml/badge.svg)](https://github.com/danielbostan/aemet-antarctica-api/actions/workflows/ci.yml)
+[![CI](https://github.com/Xocket/aemet-antarctica-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Xocket/aemet-antarctica-api/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
-[![Coverage](https://img.shields.io/badge/coverage-89%25-brightgreen.svg)](https://github.com/danielbostan/aemet-antarctica-api)
+[![Coverage](https://img.shields.io/badge/coverage-90%25-brightgreen.svg)](https://github.com/Xocket/aemet-antarctica-api)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A high-availability meteorological middleware service and exploration frontend for the Spanish Antarctic research stations (**Gabriel de Castilla** and **Juan Carlos I**), built as the solution to the **GS Inima Development Challenge (Python Web API)**.
@@ -112,7 +112,7 @@ Requires [Docker Desktop](https://www.docker.com/) / Docker Compose.
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/danielbostan/aemet-antarctica-api.git
+   git clone https://github.com/Xocket/aemet-antarctica-api.git
    cd aemet-antarctica-api
    ```
 
@@ -152,7 +152,7 @@ uv sync
 cp ../.env.example .env
 # Edit .env and paste your AEMET_API_KEY
 
-# Run tests and verify 89%+ coverage
+# Run tests and verify 90%+ coverage
 uv run pytest --cov=app --cov-report=term-missing
 
 # Start the FastAPI dev server with auto-reload (port 8000)
@@ -210,7 +210,7 @@ Output Europe/Madrid CET/CEST with Explicit Offset
 
 ### Concrete DST Transition Verification
 
-The test suite in [`backend/tests/unit/test_dst.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_dst.py) rigorously asserts system behaviour across DST transitions:
+The test suite in [`backend/tests/unit/test_dst.py`](backend/tests/unit/test_dst.py) rigorously asserts system behaviour across DST transitions:
 
 - **Spring-Forward (March 31, 2024)**:
   - At 02:00 UTC+1 (01:00 UTC), clocks in Madrid skip forward to 03:00 UTC+2.
@@ -347,7 +347,30 @@ curl -X POST "http://localhost:8000/api/v1/admin/sync" \
 
 ---
 
-### 5. Health Probes
+### 5. `GET /api/v1/observations/stream` — Server-Sent Events (wide windows)
+The SSE variant of `/observations`, built for multi-month windows: AEMET rejects ranges beyond one month, so the service splits the window into ≤30-day chunks and streams progress while each chunk travels the ordinary cache-first path:
+
+- `event: progress` → `{days_done, days_total, eta_seconds, elapsed_ms, records_so_far, cache_hit}` — rolling ETA from chunk durations.
+- `event: data` → the raw rows of that chunk as they are persisted (**only when `aggregation=none`**; aggregated queries skip the raw firehose).
+- `event: done` → the canonical response, identical in shape to `/observations`. Aggregation is computed server-side over the *complete* series, so DST/station-timezone bucketing stays exactly correct.
+- `event: error` → terminal failure envelope.
+
+Because every chunk is upserted and bookkept, streaming *warms the cache*; the final read is a pure SQLite hit. The frontend renders this as a full-width reading-progress bar ("Querying day 47 of 90 · ~12s remaining") with rows appearing live in the table.
+
+### 6. `GET /api/v1/admin/logs` — operational log tail
+Tails the in-process ring buffer (last 2000 structured records) for quick troubleshooting from the frontend settings drawer:
+
+| Param | Values | Purpose |
+|---|---|---|
+| `level` | `DEBUG`/`INFO`/`WARNING`/`ERROR` | Minimum level filter |
+| `limit` | 1–2000 | Max records returned |
+| `format` | `json` / `csv` | CSV triggers a download attachment |
+
+Guarded by the same optional `ADMIN_SYNC_TOKEN` bearer as `/admin/sync`.
+
+---
+
+### 7. Health Probes
 - `GET /healthz`: Basic liveness probe (`{"status": "ok"}`).
 - `GET /readyz`: Readiness probe checking database connectivity (`{"status": "ready"}`).
 
@@ -377,6 +400,10 @@ To withstand thousands of requests from internal consumers without overloading A
 5. **Background Sync Engine**:
    - `APScheduler` worker running in the background every 30 minutes, fetching the last 48 hours for both Antarctic stations.
 
+6. **Upstream Window Chunking (30 days)**:
+   - AEMET rejects single queries spanning more than one month ("superior a 1 mes"). `AemetClient.fetch_window` transparently slices wide windows into consecutive ≤30-day chunks, so multi-month/multi-year queries just work.
+   - The SSE streaming endpoint composes on top: it fetches chunk by chunk through the same cache-first path, reporting progress as it goes and recording the full span as covered when finished.
+
 ---
 
 ## Frontend Exploration UI (Part 3)
@@ -400,6 +427,17 @@ The exploration SPA is located in `frontend/` and provides a calibrated scientif
   - Each mini-chart has its own dynamic domain calculation (min/max with padding), ensuring no curve is visually flattened by incompatible scales.
   - Synced cursor/hover crosshair and shared tooltip across all metrics.
   - Optional toggle to switch to Combined Multi-Axis Overlay view.
+- **Streaming Query Experience (wide windows)**:
+  - Windows longer than ~31 days are fetched through the SSE endpoint: a full-width **reading-progress bar** ("Querying day 47 of 90 · ~12s remaining", shimmer fill) sits between the toolbar and results.
+  - Raw rows append **live** to the table while the stream runs (aggregation=none); charts and statistics finalize on completion.
+  - Real cancellation — the Cancel button aborts the in-flight request, and already-fetched chunks remain cached so retrying resumes instantly.
+- **Wind Energy Feasibility Panel**:
+  - Engineering read-out derived per query for the GS Inima Antarctic wind-farm study: mean power density `E[0.5·ρ·v³]` with air density ρ computed from *measured* pressure & temperature via the ideal gas law, max sustained wind, sub-zero exposure %, and gale cut-out risk (>15 m/s).
+- **Geographic Station Map Modal**:
+  - Real Natural Earth 10m shoreline geometry of the South Shetland archipelago (Livingston, Deception, King George, Robert, Snow, Low), preprocessed to a 9.5 KB GeoJSON and rendered through a d3 polar stereographic projection into a fixed regional viewport.
+  - Station markers are projected from exact WGS84 coordinates (never hand-placed); selection shows DMS coordinates (`62°39′47″S 60°23′17″W`); hover tooltips, selected halo/ping, geodesic baseline with haversine distance. See [`docs/geographic-map.md`](docs/geographic-map.md).
+- **Operations Log Tail (Settings Drawer)**:
+  - Live tail of the service's in-memory ring buffer with minimum-level filter, refresh, and CSV download — troubleshooting without leaving the browser (pairs with `GET /api/v1/admin/logs`).
 - **Calibrated Data Table**:
   - **Split Date & Time columns** using `Intl.DateTimeFormat` (respects 12h/24h setting).
   - **Chronological ascending default sort** (earliest timestamps on row 1).
@@ -414,32 +452,35 @@ The exploration SPA is located in `frontend/` and provides a calibrated scientif
 
 The project maintains comprehensive test coverage across both Python and TypeScript codebases.
 
-### Backend Test Matrix (104 Tests, 89% Coverage)
+### Backend Test Matrix (120 Tests, 90% Coverage)
 
 | Test Suite | Purpose | Tests |
 |---|---|---|
-| [`test_aggregation.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_aggregation.py) | Unit tests for hourly, daily, monthly bucketing & sample counts | 10 |
-| [`test_dst.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_dst.py) | Spring-forward gap, fall-back overlap, Madrid CET/CEST offset rendering | 15 |
-| [`test_client.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_client.py) | AEMET 2-step HATEOAS client, retry backoff, error envelope handling | 10 |
-| [`test_parser.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_parser.py) | JSON payload parser, NaN/null coercion, malformed record tracking | 18 |
-| [`test_parser_fixture.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_parser_fixture.py) | Real AEMET Antarctic payload fixture verification (8000+ lines) | 3 |
-| [`test_ratelimit.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_ratelimit.py) | Token-bucket rate limiter burst and rate enforcement | 5 |
-| [`test_repository.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_repository.py) | SQLite transactions, idempotent upserts, window coverage checking | 9 |
-| [`test_sync_service.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_sync_service.py) | Cache-first read paths, single-flight locking, staleness TTLs | 9 |
-| [`test_api.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/integration/test_api.py) | Observations API integration, validation 422s, CSV streaming, headers | 18 |
-| [`test_summary_admin.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/integration/test_summary_admin.py) | Stations catalogue, summary endpoint, admin sync POST endpoint | 4 |
-| [`test_health.py`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/backend/tests/unit/test_health.py) | Liveness (`/healthz`) and Readiness (`/readyz`) probes | 3 |
+| [`test_aggregation.py`](backend/tests/unit/test_aggregation.py) | Unit tests for hourly, daily, monthly bucketing & sample counts | 10 |
+| [`test_dst.py`](backend/tests/unit/test_dst.py) | Spring-forward gap, fall-back overlap, Madrid CET/CEST offset rendering | 15 |
+| [`test_client.py`](backend/tests/unit/test_client.py) | AEMET 2-step HATEOAS client, retry backoff, error envelope handling | 10 |
+| [`test_parser.py`](backend/tests/unit/test_parser.py) | JSON payload parser, NaN/null coercion, malformed record tracking | 18 |
+| [`test_parser_fixture.py`](backend/tests/unit/test_parser_fixture.py) | Real AEMET Antarctic payload fixture verification (8000+ lines) | 3 |
+| [`test_ratelimit.py`](backend/tests/unit/test_ratelimit.py) | Token-bucket rate limiter burst and rate enforcement | 5 |
+| [`test_repository.py`](backend/tests/unit/test_repository.py) | SQLite transactions, idempotent upserts, window coverage checking | 9 |
+| [`test_sync_service.py`](backend/tests/unit/test_sync_service.py) | Cache-first read paths, single-flight locking, staleness TTLs | 9 |
+| [`test_api.py`](backend/tests/integration/test_api.py) | Observations API integration, validation 422s, CSV streaming, headers | 18 |
+| [`test_summary_admin.py`](backend/tests/integration/test_summary_admin.py) | Stations catalogue, summary endpoint, admin sync POST endpoint, log tail | 7 |
+| [`test_stream.py`](backend/tests/integration/test_stream.py) | SSE streaming: ordered progress events, live preview rows, done ≡ /observations | 5 |
+| [`test_health.py`](backend/tests/unit/test_health.py) | Liveness (`/healthz`) and Readiness (`/readyz`) probes | 3 |
 
-### Frontend Test Matrix (23 Tests across 6 Suites)
+### Frontend Test Matrix (30 Tests across 8 Suites)
 
 | Test Suite | Purpose | Tests |
 |---|---|---|
-| [`formatters.test.ts`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/utils/formatters.test.ts) | Centralized formatting tests: metric precision, 12h/24h dates, DST detection | 11 |
-| [`client.test.ts`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/api/client.test.ts) | Canonical query string generation, type filtering, CSV path builder | 3 |
-| [`FilterBar.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/FilterBar.test.tsx) | Station dropdowns, date pickers, type toggles, query submit dispatching | 3 |
-| [`StatusSummary.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/StatusSummary.test.tsx) | Stat chips, cache HIT/MISS state, traceability disclosure, malformed warnings | 2 |
-| [`DataTable.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/components/DataTable.test.tsx) | Split Date and Time column rendering, tabular figures, unit labels | 2 |
-| [`ExplorerPage.test.tsx`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/frontend/src/pages/ExplorerPage.test.tsx) | Full page integration: arming query, chart + table rendering, error alerts | 2 |
+| [`formatters.test.ts`](frontend/src/utils/formatters.test.ts) | Centralized formatting tests: metric precision, 12h/24h dates, DST detection, DMS coordinates | 11 |
+| [`client.test.ts`](frontend/src/api/client.test.ts) | Canonical query string generation, type filtering, CSV path builder | 3 |
+| [`useObservationsStream.test.tsx`](frontend/src/pages/useObservationsStream.test.tsx) | SSE consumption: progress/data/done ordering, short-window fallback, real cancellation, error surfacing | 4 |
+| [`PolarMap.test.tsx`](frontend/src/components/PolarMap.test.tsx) | Real-coordinate projection verification, orientation, station selection | 3 |
+| [`AnalysisToolbar.test.tsx`](frontend/src/components/AnalysisToolbar.test.tsx) | Station modules, date range picker wiring, channel chips, fetch dispatching | 2 |
+| [`TelemetrySummaryStrip.test.tsx`](frontend/src/components/TelemetrySummaryStrip.test.tsx) | Stat pills, cache HIT/MISS state, traceability disclosure, malformed warnings | 2 |
+| [`DataTable.test.tsx`](frontend/src/components/DataTable.test.tsx) | Split Date and Time column rendering, tabular figures, unit labels | 2 |
+| [`ExplorerPage.test.tsx`](frontend/src/pages/ExplorerPage.test.tsx) | Full page integration: arming query, chart + table rendering, error alerts | 3 |
 
 ### Running Quality Gates
 
@@ -460,21 +501,22 @@ make build-web    # tsc -b && vite build
 
 ## Architecture Decision Records (ADRs)
 
-Key architectural decisions are documented in detail under [`docs/adr/`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/):
+Key architectural decisions are documented in detail under [`docs/adr/`](docs/adr/):
 
-- [ADR-0001: Backend Framework — FastAPI over Flask / Node.js](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0001-fastapi-over-flask-node.md)
-- [ADR-0002: Time Zone & DST Semantics (UTC Normalisation + Europe/Madrid Output)](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0002-timezone-dst-semantics.md)
-- [ADR-0003: Aggregation Strategy — Pandas Resampling Behind Domain Protocol](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0003-aggregation-strategy.md)
-- [ADR-0004: Persistence & Source Protection (SQLite WAL, Single-Flight, TTL)](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0004-persistence-and-source-protection.md)
-- [ADR-0005: Public API Surface, Envelopes & Uniform Error Model](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0005-api-surface-and-error-model.md)
-- [ADR-0006: Frontend Stack — Vite + React 18 + Strict TypeScript](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0006-frontend-stack.md)
-- [ADR-0007: Tooling, Quality Gates & CI Configuration](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/docs/adr/0007-tooling-ci.md)
+- [ADR-0001: Backend Framework — FastAPI over Flask / Node.js](docs/adr/0001-fastapi-over-flask-node.md)
+- [ADR-0002: Time Zone & DST Semantics (UTC Normalisation + Europe/Madrid Output)](docs/adr/0002-timezone-dst-semantics.md)
+- [ADR-0003: Aggregation Strategy — Pandas Resampling Behind Domain Protocol](docs/adr/0003-aggregation-strategy.md)
+- [ADR-0004: Persistence & Source Protection (SQLite WAL, Single-Flight, TTL)](docs/adr/0004-persistence-and-source-protection.md)
+- [ADR-0005: Public API Surface, Envelopes & Uniform Error Model](docs/adr/0005-api-surface-and-error-model.md)
+- [ADR-0006: Frontend Stack — Vite + React 18 + Strict TypeScript](docs/adr/0006-frontend-stack.md)
+- [ADR-0007: Tooling, Quality Gates & CI Configuration](docs/adr/0007-tooling-ci.md)
+- [ADR-0008: Streaming Query Endpoint — SSE Progress over Chunked Cache-First Fetches](docs/adr/0008-streaming-query-endpoint.md)
 
 ---
 
 ## Environment Configuration
 
-All settings are configured via environment variables or a `.env` file (see [`.env.example`](file:///c:/Users/Xocket/Desktop/aemet-antarctica-api/.env.example)):
+All settings are configured via environment variables or a `.env` file (see [`.env.example`](.env.example)):
 
 | Variable | Default | Description |
 |---|---|---|

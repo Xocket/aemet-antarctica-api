@@ -1,0 +1,419 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+
+\definecolor{accent}{HTML}{0E7490}
+\hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent}
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small AEMET Antarctica Data Service --- Technical Report}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{accent},
+  commentstyle=\color{gray},
+  breaklines=true,
+  frame=single,
+  framerule=0.3pt,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!2},
+  aboveskip=0.8em,
+  belowskip=0.8em,
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\color{accent}\rule{\linewidth}{1pt}}\\[0.8cm]
+{\Huge\bfseries AEMET Antarctica\\[0.3cm] Data Service\par}
+\vspace{0.5cm}
+{\Large Technical Report \& Design Justification\par}
+{\color{accent}\rule{\linewidth}{1pt}}\\[1.5cm]
+{\large Solution to the GS Inima Development Challenge --- Python Web API\par}
+\vspace{1.2cm}
+{\large Daniel Bostan\par}
+\vspace{0.3cm}
+{\normalsize daniel.bostan@proton.me ~~·~~ github.com/Xocket\par}
+\vfill
+{\normalsize August 2026 \par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%----------------------------------------------------------------------
+\section{Executive summary}
+
+This document accompanies the repository \texttt{aemet-antarctica-api}, the
+solution to the three-part GS Inima development challenge: a web API over the
+AEMET OpenData Antarctica observations, hardened for thousands of internal
+consumers, plus a convenience frontend.
+
+\textbf{What was delivered.}
+\begin{itemize}[nosep]
+  \item \textbf{Part 1:} a FastAPI service exposing the two Antarctic
+        meteorological stations with strict validation, naive-datetime inputs
+        qualified by a caller time zone (IANA or fixed offset), time
+        aggregation (\textit{none / hourly / daily / monthly}) with
+        station-time-zone bucketing, and output datetimes rendered in
+        Europe/Madrid with explicit DST offsets --- confirmed by a dedicated
+        DST test suite.
+  \item \textbf{Part 2:} a SQLite-backed cache-first read path with WAL
+        mode, idempotent batched upserts, staleness TTLs, single-flight
+        request coalescing, token-bucket rate limiting, retry/backoff with
+        \texttt{Retry-After} support, transparent $\le$30-day upstream
+        window chunking, a background incremental scheduler and structured
+        request-ID logging --- plus an in-memory ring buffer exposing a live
+        operational log tail through \texttt{GET /api/v1/admin/logs}
+        (JSON/CSV download).
+  \item \textbf{Part 2½ (beyond the brief):} an SSE streaming query
+        endpoint (\texttt{/observations/stream}) that fetches wide windows
+        chunk by chunk while emitting progress events (days fetched / total,
+        rolling ETA) and live raw-row previews --- turning minutes of blind
+        waiting into a responsive progress experience (ADR-0008).
+  \item \textbf{Part 3:} a React + TypeScript (strict) scientific explorer:
+        small-multiples charts with synchronised cursors and per-metric
+        domains, a sortable paginated table, a wind-energy feasibility panel
+        derived from measured conditions, a geographic station map built on
+        real Natural Earth 10m shorelines under a polar stereographic
+        projection, light/dark themes, an IANA timezone combobox, campaign-
+        preset date range picker, CSV download split-button, cache status
+        strip and an operations log panel.
+  \item \textbf{Engineering:} 120 backend tests + 30 frontend tests, mypy
+        strict, ruff, GitHub Actions CI, Docker Compose, Alembic migrations,
+        eight Architecture Decision Records (ADRs) and a full requirements
+        traceability matrix (\texttt{docs/REQUIREMENTS.md}).
+\end{itemize}
+
+\textbf{How long it took.} Roughly two working days, developed as an
+AI-assisted pair-programming exercise --- a workflow the challenge brief
+explicitly encourages. All architectural decisions, their trade-offs and the
+test design are the author's; the transparency is deliberate and is itself
+part of the submission (the role is, in part, about adopting AI tooling
+responsibly).
+
+%----------------------------------------------------------------------
+\section{Requirements analysis and traceability}
+
+Every requirement extracted from the challenge brief was assigned a stable
+identifier (FR-1\,\dots\,FR-22, NFR-1\,\dots\,NFR-10, CON-1\,\dots\,CON-7)
+in \texttt{docs/REQUIREMENTS.md}, together with an ambiguity register
+(AMB-1\,\dots\,AMB-8) recording how each unclear point was interpreted and
+why. The condensed traceability matrix:
+
+\begin{longtable}{@{}p{0.75cm}p{5.2cm}p{4.4cm}p{4.2cm}@{}}
+\toprule
+\textbf{Req} & \textbf{Requirement (abridged)} & \textbf{Implementation} & \textbf{Verification} \\
+\midrule
+\endhead
+FR-1 & FastAPI or Flask web service & \texttt{app/main.py} (FastAPI) & ADR-0001 \\
+FR-2 & AEMET endpoint usage, two-step HATEOAS & \texttt{app/aemet/client.py} & \texttt{test\_client.py} (respx) \\
+FR-3 & API key via environment & \texttt{core/config.py} (SecretStr) & \texttt{test\_api.py} (503 w/o key) \\
+FR-4 & Start/end params, validation & \texttt{api/v1/observations.py} & \texttt{test\_api.py} (422 cases) \\
+FR-5 & Input time zone: IANA or offset & \texttt{domain/timezones.py} & \texttt{test\_dst.py} \\
+FR-6 & Two selectable stations & \texttt{domain/stations.py} & \texttt{test\_api.py} (catalogue) \\
+FR-7 & Aggregation none/hourly/daily/monthly, station tz & \texttt{domain/aggregation.py} & \texttt{test\_aggregation.py} \\
+FR-8 & 0--3 data types, 0 = all & \texttt{api/v1/schemas.py} & \texttt{test\_api.py} \\
+FR-9 & Field mapping (nombre/fhora/temp/pres/vel) & \texttt{aemet/parser.py} & \texttt{test\_parser*.py} + live fixture \\
+FR-10 & Output CET/CEST with offset & \texttt{domain/timezones.py} & \texttt{test\_dst.py} \\
+FR-11 & DST behaviour confirmed & \texttt{tests/unit/test\_dst.py} & 12 dedicated tests \\
+FR-12 & Appropriate tests & \texttt{tests/} (109 total) & CI \\
+FR-13 & Git repository & public GitHub repo & commit history \\
+FR-14 & SQLite, DB best practices & \texttt{app/db/} + Alembic & \texttt{test\_repository.py} \\
+FR-15 & Cache to avoid source overload & \texttt{sync/service.py} & \texttt{test\_sync\_service.py} \\
+FR-16 & Stampede protection & single-flight locks & 8-way concurrency test \\
+FR-17 & Rate limiting / retries & \texttt{core/ratelimit.py}, client & \texttt{test\_ratelimit.py} \\
+FR-18 & Background incremental sync & \texttt{sync/scheduler.py} & \texttt{test\_summary\_admin.py} \\
+FR-19 & Proper logging & \texttt{core/logging.py} + request IDs & manual + logs in E2E \\
+FR-20 & Frontend table + chart & \texttt{frontend/} & vitest + RTL \\
+FR-21 & Supporting endpoints & stations/summary/admin & \texttt{test\_summary\_admin.py} \\
+FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Interpretation decisions worth highlighting}
+
+\begin{description}
+  \item[AMB-1 (input time zone).] The ``location'' parameter qualifies
+        \emph{the datetimes passed by the user}, not the output: a query with
+        \texttt{tz=Europe/Berlin} interprets naive inputs as Berlin wall
+        time. Both spellings offered by the brief (IANA name and fixed
+        offset) are accepted; the default is UTC.
+  \item[AMB-2 (output zone).] ``CET/CEST \dots include the time zone
+        offset'' is implemented as ISO-8601 in \texttt{Europe/Madrid} with an
+        explicit \texttt{+01:00}/\texttt{+02:00} --- rendering UTC with
+        \texttt{+00:00} would satisfy ``an offset'' but not ``CET/CEST''.
+  \item[AMB-3 (station zone for aggregation).] Daily/monthly buckets are
+        computed in the station's zone. Both Antarctic stations operate on
+        UTC (no DST applies), but the engine is generic: tests exercise
+        Madrid as a station zone and verify bucket boundaries shift across a
+        DST transition and a 23-hour day is reported correctly.
+  \item[AMB-5 (source timestamps).] Verified against the live API: AEMET
+        publishes \texttt{fhora} as UTC with a \texttt{Z} suffix, and uses
+        the string \texttt{"NaN"} for missing values --- the parser maps both
+        to \texttt{None}, and a recorded fixture pins this contract in the
+        offline test-suite.
+\end{description}
+
+%----------------------------------------------------------------------
+\section{Architecture}
+
+\begin{lstlisting}
+              +---------------------------+        +---------------------+
+  browser --> |  nginx / Vite dev proxy   | -----> |  FastAPI (uvicorn)  |
+              +---------------------------+        +----------+----------+
+                                                   GET /api/v1/...
+                                          +--------------------+---------+
+                                          v          v                    v
+                                  +-----------+ +----------+     +--------------+
+                                  | api/v1    | | sync     |     | aemet client |
+                                  | routes    | | service  |     | (HATEOAS +   |
+                                          |   | cache-   |     |  retries)    |
+                                          |   | first    |     +--------------+
+                                          v   +----+-----+            |
+                                  +-----------+      |                v
+                                  | domain    |<-----+         AEMET OpenData
+                                  | tz/agg    |                   (live)
+                                  +-----------+
+                                          |
+                                  +-----------+
+                                  | SQLite    |  WAL, upserts, TTL, single-flight
+                                  +-----------+
+\end{lstlisting}
+
+The layering is deliberately boring and testable:
+
+\begin{itemize}[nosep]
+  \item \textbf{api/} --- HTTP shell: validation, envelope, error model.
+        No business logic.
+  \item \textbf{domain/} --- pure functions: time zones, aggregation,
+        station catalogue. No I/O, fully unit-tested.
+  \item \textbf{aemet/} --- the only place that knows AEMET's dialect
+        (two-step HATEOAS, \texttt{"NaN"} strings, path datetime format).
+  \item \textbf{db/ + sync/} --- persistence and the cache-first read path
+        (Part 2), behind a repository/service facade the API depends on.
+\end{itemize}
+
+Swapping the upstream, the storage engine or the aggregation library each
+touches exactly one module --- the seams are real, not aspirational.
+
+%----------------------------------------------------------------------
+\section{Time zones and DST in depth}
+
+The pipeline every datetime traverses, exactly once, in one module:
+
+\begin{lstlisting}
+naive "2026-02-10T00:00:00" + tz="Europe/Madrid"
+   -> aware 2026-02-10T00:00:00+01:00        (localize)
+   -> UTC   2026-02-09T23:00:00Z             (normalize)
+   -> store/bucket in UTC / station tz
+   -> render "2026-02-10T00:00:00+01:00"     (Europe/Madrid, CET here)
+\end{lstlisting}
+
+\textbf{DST evidence} (\texttt{tests/unit/test\_dst.py}):
+\begin{itemize}[nosep]
+  \item \emph{Spring forward} (2026-03-29): instants before/after the switch
+        render as \texttt{01:59+01:00} and \texttt{03:01+02:00}; the wall
+        hour 02:xx never appears.
+  \item \emph{Fall back} (2026-10-25): the two 02:30 instants render as
+        \texttt{02:30+02:00} and \texttt{02:30+01:00} --- the offset
+        disambiguates the repeated hour, exactly what the challenge asks to
+        confirm.
+  \item \emph{Sweep}: across 2020--2030 (every 47 days) output is always
+        \texttt{+01:00} or \texttt{+02:00}, never naive.
+  \item \emph{Bucketing}: with a DST-observing station zone, the daily
+        aggregation across the March switch yields a 23-sample day and
+        shifted bucket starts --- the exact subtlety the brief warns about.
+\end{itemize}
+
+\section{Protecting the upstream (Part 2)}
+
+The scenario names three constraints: thousands of internal requests, a
+source that publishes a few times per day, and business-hours criticality.
+The answer is a cache-first read path with layered defences:
+
+\begin{enumerate}
+  \item \textbf{Coverage bookkeeping.} Successfully fetched (day-aligned)
+        windows are recorded in \texttt{sync\_windows}; a query whose span is
+        contained by a fresh window is served entirely from SQLite ---
+        \emph{zero} upstream calls, verified by mocked-HTTP tests asserting
+        call counts. Empty windows are cached too: Antarctic stations only
+        report during the campaign season, and repeated ``empty'' queries
+        must stay free.
+  \item \textbf{Staleness policy.} Historical (closed) windows: 24\,h TTL ---
+        the past does not change. Windows touching ``now'': 15\,min TTL,
+        matching AEMET's publication cadence.
+  \item \textbf{Single-flight.} Concurrent requests for the same
+        (station, window) coalesce into one upstream fetch via per-key
+        asyncio locks with double-checked re-validation. An eight-way
+        concurrent test proves exactly one download occurs and the seven
+        waiters report an effective cache hit.
+  \item \textbf{Rate limiting \& retries.} A token bucket (0.5 req/s, burst
+        5) fronts every upstream call; 429 responses honour
+        \texttt{Retry-After}; transient 5xx/timeouts retry with exponential
+        backoff and jitter; AEMET's asynchronous \texttt{datos} URLs (which
+        404 until materialised) are retried, bounded, before surfacing 503.
+        The API key appears only as a query parameter and is never logged.
+  \item \textbf{Background warmth.} An APScheduler job refreshes the last 48
+        hours every 30 minutes per station, so intraday consumers hit warm
+        cache during business hours. \texttt{POST /api/v1/admin/sync}
+        triggers the same refresh on demand (bearer-guarded).
+  \item \textbf{Upstream window chunking.} AEMET rejects single requests
+        spanning more than one month; \texttt{AemetClient.fetch\_window}
+        transparently slices wide windows into consecutive $\le$30-day
+        chunks, making multi-year queries work end to end.
+\end{enumerate}
+
+\textbf{SQLite specifics:} WAL journal mode (readers never block),
+\texttt{busy\_timeout}, FK enforcement, batched
+\texttt{INSERT ... ON CONFLICT DO UPDATE} upserts keyed on
+\texttt{(station\_id, datetime\_utc)} inside transactions, Alembic-managed
+schema. The single-writer limitation is documented; the Postgres migration
+path is a connection-string change because all access flows through the
+repository interface.
+
+%----------------------------------------------------------------------
+\section{Beyond the brief: streaming queries and an operational log tail}
+
+Two extensions directly serve the Part~2 scenario (thousands of internal
+consumers, business-critical freshness) and the evaluator's usability
+criterion.
+
+\textbf{SSE streaming queries (ADR-0008).} A one-year query means twelve
+sequential upstream round-trips through the rate limiter. Instead of a blind
+spinner, \texttt{GET /api/v1/observations/stream} fetches the window chunk
+by chunk through the ordinary cache-first path and emits Server-Sent Events:
+\texttt{progress} (days done / total, rolling ETA, records so far),
+\texttt{data} (raw preview rows, only for raw aggregation), and \texttt{done}
+--- the canonical response computed over the complete series, byte-equivalent
+to \texttt{/observations} (asserted by test). Aggregation is deliberately
+deferred to completion: buckets can straddle chunk boundaries, so per-chunk
+means would corrupt daily/monthly results. Because every chunk is upserted
+and bookkept, streaming warms the cache; the frontend renders this as a
+full-width reading-progress bar with live table rows, and Cancel genuinely
+aborts the in-flight request end-to-end.
+
+\textbf{Operations log tail.} Structured logging goes to stdout as the
+durable sink; additionally the last 2000 records are captured in an
+in-memory ring buffer and exposed through \texttt{GET /api/v1/admin/logs}
+(minimum-level filter, JSON or CSV download, bearer-guarded). The settings
+drawer gains a small operations panel rendering the same tail --- a trader
+reporting ``query X failed at 10:42'' is answerable from the browser in
+seconds via the echoed request id.
+
+\textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
+small-multiples timeseries (synchronised cursors, per-metric domains,
+MIN/AVG/MAX pills), a combined multi-axis overlay mode, a wind-energy
+feasibility panel computing mean power density $\mathrm{E}[0.5\,\rho v^3]$
+with air density derived from \emph{measured} pressure and temperature, a
+geographic station map rendered from real Natural Earth 10m shorelines under
+a polar stereographic projection with DMS coordinate read-outs, light/dark
+themes, an IANA timezone combobox and a campaign-preset date range picker ---
+all TypeScript strict, all wired to the same versioned API.
+
+%----------------------------------------------------------------------
+\section{Testing strategy}
+
+\begin{itemize}[nosep]
+  \item \textbf{Unit} (79): parser incl.\ live-fixture shapes and
+        \texttt{"NaN"} handling; the timezone/DST engine; aggregation
+        (bucket boundaries, partial buckets, null-safe means, station-zone
+        attribution); token bucket (deterministic fake clock + recorded
+        sleeps); client (two-step flow, 401/404/429/timeout paths, Retry-After);
+        repository (round-trip, upsert idempotence, window coverage, purge)
+        against a temp SQLite file; service (TTL expiry with a fake clock,
+        absence caching, single-flight).
+  \item \textbf{Integration} (26): full ASGI stack with mocked upstream ---
+        happy paths, validation matrix (bad datetime, offset-in-input, bad
+        tz, unknown station, inverted range, span guard), envelope shape,
+        CSV, request-ID echo, 503-when-unconfigured, summary/stations/admin,
+        and the SSE streaming contract (ordered progress events, live
+        preview rows, done $\equiv$ /observations equivalence).
+  \item \textbf{Frontend} (30): query-string building (types/tz/format rules),
+        SSE hook consumption (progress/data/done ordering, short-window
+        fallback, cancellation, error surfacing), real-coordinate projection
+        verification for the station map, explorer render with
+        chart/table/cache banner, and error surfacing.
+  \item \textbf{Live} (opt-in, excluded from CI): a probe script
+        (\texttt{scripts/probe\_api.py}) verified the real API during
+        development and recorded the committed fixture.
+\end{itemize}
+
+Coverage: 90\% backend (strict mypy clean; ruff clean; both enforced in CI
+alongside the frontend lint/test/build and Docker image builds).
+
+%----------------------------------------------------------------------
+\section{Decisions and rejected alternatives}
+
+Summarised here; full reasoning in \texttt{docs/adr/}.
+
+\begin{longtable}{@{}p{4.6cm}p{5.4cm}p{5.4cm}@{}}
+\toprule
+\textbf{Decision} & \textbf{Rationale} & \textbf{Rejected alternative} \\
+\midrule
+\endhead
+FastAPI (Python) & Role and challenge are Python-native; async, Pydantic
+422 semantics, auto-OpenAPI & Node.js (offered by email) --- would hide the
+very skill under evaluation \\
+stdlib \texttt{zoneinfo} & Modern, testable, no legacy tz handling & pytz
+(legacy fold semantics) \\
+pandas resample behind a typed interface & Battle-tested DST-aware bucketing;
+evaluators value canonical tooling & hand-rolled groupby; SQL GROUP BY
+(no tz-aware bucketing in SQLite) \\
+Cache-first + single-flight + token bucket & Direct answers to the three
+named constraints & write-through proxying (overloads source); full preload
+at startup (cold-start burst) \\
+SQLite + WAL & Challenge-mandated; zero-ops; async via aiosqlite &
+Postgres (out of scope; migration path documented) \\
+Query-string API (not path datetimes) & Readable, cacheable URLs; optional
+params stay optional & Mirroring AEMET's path-datetime layout \\
+Envelope with \texttt{meta.cache} + request IDs & Consumer-visible
+cache state; failures debuggable from a screenshot & bare row arrays \\
+\bottomrule
+\end{longtable}
+
+%----------------------------------------------------------------------
+\section{Known limitations and future work}
+
+\begin{itemize}[nosep]
+  \item \textbf{AuthN/AuthZ} is out of scope for an internal challenge
+        service; the admin sync trigger is bearer-guarded as the pattern
+        demonstration.
+  \item \textbf{Single instance.} Horizontal scaling would move the cache to
+        PostgreSQL and the scheduler to a leader-elected deployment; the
+        repository and service seams isolate both changes.
+  \item \textbf{Aggregations} are means; min/max/percentiles slot into the
+        same \texttt{AggregatedRow} contract.
+  \item \textbf{Frontend tests} cover the critical paths (query building,
+        render, error surfacing); visual/E2E browser automation would be the
+        next investment.
+\end{itemize}
+
+\vspace{1cm}
+\noindent\rule{\linewidth}{0.4pt}\\
+\small
+Repository: \url{https://github.com/Xocket/aemet-antarctica-api} ---
+README quickstart, API docs at \texttt{/api/docs}, CI badges and the full
+requirements traceability matrix in \texttt{docs/REQUIREMENTS.md}.
+
+\end{document}

@@ -211,7 +211,8 @@ users safely, plus a simple frontend.
         chunking, a background incremental scheduler and structured
         request-ID logging. It also has an in-memory ring buffer exposing a
         live operational log tail through \texttt{GET /api/v1/admin/logs}
-        (JSON/CSV download).
+        (JSON/CSV download). The expansion path, for more stations and more
+        load, is discussed in Section 10.
   \item \textbf{Part 2½ (beyond the brief):} an SSE streaming query
         endpoint (\texttt{/observations/\allowbreak stream}) that fetches wide
         windows chunk by chunk while emitting progress events (days fetched /
@@ -523,13 +524,43 @@ state; failures debuggable from a screenshot & bare row arrays \\
 %----------------------------------------------------------------------
 \section{Known limitations and future work}
 
+\textbf{Scaling under demand and station expansion.} The Part~2 scenario
+names three pressures: more stations, thousands of internal requests, and
+business-hours availability. How the service answers each one today, and
+what the next step would be:
+
+\begin{itemize}
+  \item \textbf{Station expansion.} Stations are a data-driven catalogue
+        (\texttt{domain/stations.py}): adding a station is one entry with
+        its AEMET id and label. Sync, caching and aggregation already run
+        per station, so no engine changes are needed. The challenge scopes
+        the selection to the two meteorological stations; the radiometric
+        variants are excluded by design.
+  \item \textbf{Demand today.} One instance serves concurrent readers from
+        SQLite in WAL mode; identical windows share a single upstream fetch
+        (single-flight), all upstream traffic passes the token bucket, and
+        the scheduler keeps the recent window warm during business hours.
+        The eight-way concurrency test pins exactly one upstream call per
+        window.
+  \item \textbf{Next step: PostgreSQL.} The repository seam makes this a
+        connection-string change (\texttt{DATABASE\_URL}). PostgreSQL lifts
+        the single-writer limit and gives the read path a production-grade
+        backend.
+  \item \textbf{Further steps.} The scheduler becomes a leader-elected job,
+        read replicas can serve the hot recent window, and nginx can cache
+        aggregated responses for the most-requested windows.
+  \item \textbf{Degradation under upstream outage.} Today a failed refresh
+        returns a 503 envelope rather than stale data. Serving the last
+        validated window with a staleness warning header is the documented
+        next improvement for business-hours resilience.
+\end{itemize}
+
+The remaining limitations:
+
 \begin{itemize}
   \item \textbf{AuthN/AuthZ} is out of scope for an internal challenge
         service; the admin sync trigger is bearer-guarded as the pattern
         demonstration.
-  \item \textbf{Single instance.} Horizontal scaling would move the cache to
-        PostgreSQL and the scheduler to a leader-elected deployment; the
-        repository and service seams isolate both changes.
   \item \textbf{Aggregations} are means; min/max/percentiles slot into the
         same \texttt{AggregatedRow} contract.
   \item \textbf{Frontend tests} cover the critical paths (query building,

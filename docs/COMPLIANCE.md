@@ -52,7 +52,7 @@ and of the accompanying email, mapped to its implementation, tests and documenta
 | # | Focus | Where it is addressed |
 |---|---|---|
 | 25 | Proper use of common Python packages | FastAPI, Pydantic, httpx, tenacity, pandas, SQLAlchemy, Alembic, APScheduler, stdlib `zoneinfo` — pinned in `backend/pyproject.toml` + `uv.lock` |
-| 26 | Potential scalability | Cache-first reads, single-flight, token-bucket, window chunking; Postgres swap path documented | 
+| 26 | Potential scalability | Cache-first reads, single-flight, token-bucket, window chunking; station expansion and load tiers documented in the report (§10) | 
 | 27 | Testing practices | Unit + integration + frontend, mocked upstream (respx), fake clocks, real fixture |
 | 28 | Maintainability, readability, clarity | Strict layering, small modules, docstrings, lint/type gates |
 | 29 | Ease of refactoring | Real seams at every boundary (Protocols); ADRs record the reasoning |

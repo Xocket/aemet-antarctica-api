@@ -40,6 +40,7 @@ Every challenge requirement is mapped to its implementation in [docs/COMPLIANCE.
 - Many parallel requests for the same period cause only one AEMET call.
 - The service limits its own speed when it talks to AEMET.
 - A background job refreshes the most recent data every 30 minutes.
+- The design supports adding more stations and more load. The path is in Section 10 of the technical report.
 
 ### Part 3 — Web app
 

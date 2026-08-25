@@ -251,10 +251,10 @@ and **use of TypeScript**. → React + Vite + TS strict (ADR-0006).
 | FR-15/16 | `sync/service.py` | `tests/unit/test_sync_service.py` | ADR-0004 |
 | FR-17 | `aemet/client.py`, `core/ratelimit.py` | `tests/unit/test_ratelimit.py` | ADR-0004 |
 | FR-18 | `sync/scheduler.py` | `tests/unit/test_scheduler.py` | ADR-0004 |
-| FR-19 | `core/logging.py` | — | README |
+| FR-19 | `core/logging.py` | `test_logbuffer.py` | README |
 | FR-20/21 | `frontend/*`, `api/v1/*` | vitest | ADR-0006 |
 | FR-22 | `frontend/*` | `npm run build` | ADR-0006 |
-| CON-1..7 | repo-wide | CI | report §Delivery |
+| CON-1..7 | repo-wide | CI | docs/COMPLIANCE.md |
 
 ---
 

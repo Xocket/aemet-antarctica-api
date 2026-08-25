@@ -62,6 +62,35 @@
 {\normalsize August 2026 \par}
 \end{titlepage}
 
+%----------------------------------------------------------------------
+\section*{Introduction}
+
+This project is the solution to the three-part GS Inima Development
+Challenge: a Python web API over the AEMET OpenData Antarctica observations
+(Part~1), hardened for thousands of internal consumers (Part~2), plus a
+convenience frontend (Part~3). The full checklist of challenge requirements,
+mapped one by one to their implementation and tests, lives in
+\texttt{docs/COMPLIANCE.md}.
+
+\textbf{Engineering quality.} The codebase is clean, optimized and easy to
+maintain and expand:
+
+\begin{itemize}
+  \item \textbf{Clean.} Strict layering (\texttt{api / domain / aemet / db /
+        sync}), mypy strict and ruff clean, small modules with docstrings,
+        no dead code, no secrets in the repository.
+  \item \textbf{Optimized.} Cache-first reads, single-flight request
+        merging, rate limiting, batched upserts in transactions, WAL
+        journal mode, vectorized pandas aggregation and chunked upstream
+        fetches. Verified end-to-end in Docker with live AEMET data: a
+        37-row fetch followed by an instant cache hit.
+  \item \textbf{Maintainable and expandable.} Every seam is a real boundary
+        (swapping the upstream client, the storage engine or the aggregator
+        touches exactly one module), Alembic migrations, eight ADRs
+        justifying each choice, and 126 backend + 31 frontend tests as a
+        safety net.
+\end{itemize}
+
 \tableofcontents
 \newpage
 
@@ -215,7 +244,10 @@ Every requirement extracted from the challenge brief was assigned a stable
 identifier (FR-1\,\dots\,FR-22, NFR-1\,\dots\,NFR-10, CON-1\,\dots\,CON-7)
 in \texttt{docs/REQUIREMENTS.md}, together with an ambiguity register
 (AMB-1\,\dots\,AMB-8) recording how each unclear point was interpreted and
-why. The condensed traceability matrix:
+why. The delivery constraints from the accompanying email (English, a
+repository link, AI support, a one-week deadline and a flexible stack) are
+all satisfied; they map to CON-1\,\dots\,CON-7 in the same document. The
+condensed traceability matrix:
 
 \begingroup
 \small

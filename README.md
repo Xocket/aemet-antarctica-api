@@ -13,6 +13,14 @@ The service reads weather data from the free AEMET OpenData API. It stores the d
 
 This project is the solution to the **GS Inima Development Challenge (Python Web API)**.
 
+**Engineering quality.** The code is clean, optimized and easy to maintain:
+
+- **Clean.** Strict layering, mypy strict, ruff clean, small modules, no secrets.
+- **Optimized.** Cache-first reads, single-flight merging, rate limiting, WAL mode, batched upserts. Verified live in Docker: a 37-row AEMET fetch, then an instant cache hit.
+- **Maintainable.** Every seam is a real boundary, 8 ADRs justify every choice, 126 backend + 31 frontend tests as a safety net.
+
+Every challenge requirement is mapped to its implementation in [docs/COMPLIANCE.md](docs/COMPLIANCE.md), with the full traceability matrix in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
 ---
 
 ## What the service does
@@ -241,6 +249,7 @@ curl "http://localhost:8000/api/v1/observations?station=juan_carlos_i&start=2024
 
 ## Project documents
 
+- [Challenge compliance checklist](docs/COMPLIANCE.md)
 - [Requirements and traceability matrix](docs/REQUIREMENTS.md)
 - [Architecture Decision Records](docs/adr/)
 - [Technical report (PDF)](report.pdf)

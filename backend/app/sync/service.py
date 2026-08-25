@@ -22,6 +22,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from app.aemet.client import AemetClient, AemetError
 from app.core.config import Settings
@@ -143,7 +144,13 @@ class ObservationsService:
     # read path                                                          #
     # ------------------------------------------------------------------ #
 
-    async def get_observations(self, request: ObservationsRequest) -> ServiceResult:
+    async def _load(self, request: ObservationsRequest) -> tuple[list[Observation], CacheInfo, int]:
+        """Coverage check, optional fetch, then read the raw observations.
+
+        Shared by :meth:`get_observations` and :meth:`get_summary` so the
+        window is fetched and read from SQLite exactly once per request.
+        Returns ``(observations, cache_info, malformed)``.
+        """
         station = request.station
         aligned_start, aligned_end = align_to_days(request.start_utc, request.end_utc)
         now = self._clock()
@@ -163,10 +170,15 @@ class ObservationsService:
         observations = await self._repository.fetch_range(
             station, request.start_utc, request.end_utc
         )
+        return observations, cache_info, malformed
+
+    async def get_observations(self, request: ObservationsRequest) -> ServiceResult:
+        station = request.station
+        aligned_start, aligned_end = align_to_days(request.start_utc, request.end_utc)
+        observations, cache_info, malformed = await self._load(request)
+
         aggregated: Sequence[AggregatedRow] | None = None
         if request.aggregation is not Aggregation.NONE:
-            from zoneinfo import ZoneInfo
-
             aggregated = aggregate(observations, request.aggregation, ZoneInfo(station.tz))
         rows = _render(observations, aggregated, request.types)
         logger.info(
@@ -227,11 +239,7 @@ class ObservationsService:
 
     async def get_summary(self, request: ObservationsRequest) -> ServiceResult:
         """Coverage/availability stats for the raw series in a window."""
-        # Reuse the read path with NONE aggregation, then compute stats.
-        result = await self.get_observations(request)
-        observations = await self._repository.fetch_range(
-            request.station, request.start_utc, request.end_utc
-        )
+        observations, cache_info, malformed = await self._load(request)
         total = len(observations)
         body: dict[str, object] = {
             "rows": total,
@@ -247,9 +255,8 @@ class ObservationsService:
                 for metric in Metric
             },
         }
-        return ServiceResult(
-            rows=result.rows, malformed=result.malformed, cache=result.cache, body=body
-        )
+        rows = _render(observations, None, request.types)
+        return ServiceResult(rows=rows, malformed=malformed, cache=cache_info, body=body)
 
     async def station_status(self, station: Station) -> dict[str, object]:
         """Last-sync bookkeeping for the stations catalogue (FR-21)."""

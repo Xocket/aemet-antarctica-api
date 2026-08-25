@@ -303,11 +303,15 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
         UTC (no DST applies), but the engine is generic: tests exercise
         Madrid as a station zone and verify bucket boundaries shift across a
         DST transition and a 23-hour day is reported correctly. With
-        complete data the mean of a coarser level equals the raw mean (all
-        buckets are equally weighted); when samples are missing, a partial
-        bucket at one level is weighted equally with a full one, so coarse
-        and fine means differ slightly. That is expected behaviour, covered
-        by the partial-bucket tests.
+        complete data the mean of a coarser level equals the raw mean over
+        the same sample set (all buckets are equally weighted); when
+        samples are missing, a partial bucket at one level is weighted
+        equally with a full one, so coarse and fine means differ slightly.
+        The query window is interpreted in the input timezone (default
+        Europe/Madrid) while buckets align to the station zone, so a daily
+        bucket can cover a slightly different sample set than the raw rows
+        shown for the same displayed day. Both effects are expected and
+        covered by the partial-bucket tests.
   \item[AMB-5 (source timestamps).] Verified against the live API: AEMET
         publishes \texttt{fhora} as UTC with a \texttt{Z} suffix, and uses
         the string \texttt{"NaN"} for missing values. The parser maps both

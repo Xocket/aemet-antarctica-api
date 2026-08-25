@@ -246,9 +246,12 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               <details className="faq-item">
                 <summary>Why is the average different between raw, hourly and daily?</summary>
                 <p>
-                  With complete data they match. When samples are missing, hourly buckets
-                  weigh each hour equally, while the daily average weighs each sample
-                  equally. A partial hour makes the results differ slightly.
+                  With complete data, hourly and raw match exactly. Daily and monthly
+                  buckets align to the station timezone (UTC), while the window you
+                  select is interpreted in the timezone dropdown, so the daily value
+                  can cover a slightly different set of samples than the raw rows of
+                  the same day. Missing samples add a small difference too: hourly
+                  buckets weigh each hour equally, daily averages weigh each sample.
                 </p>
               </details>
               <details className="faq-item">

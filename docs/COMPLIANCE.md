@@ -27,7 +27,7 @@ mapped to its implementation, tests and documentation.
 | 13 | ✅ Field mapping: `nombre→Station`, `fhora→Datetime`, `temp→Temperature (ºC)`, `pres→Pressure (hpa)`, `vel→Speed (m/s)` | Parser + response rows, units in UI/docs | `backend/app/aemet/parser.py`, `backend/app/api/v1/schemas.py` |
 | 14 | ✅ Output datetimes in CET/CEST (Europe/Madrid) **with** offset | `render_madrid`: ISO-8601 with explicit `+01:00`/`+02:00` | `backend/app/domain/timezones.py`, [ADR-0002](adr/0002-timezone-dst-semantics.md) |
 | 15 | ✅ Confirm DST behaviour | 15 dedicated tests: spring-forward gap, fall-back overlap, 2020 to 2030 sweep, DST-aware bucketing | `backend/tests/unit/test_dst.py`, README §DST |
-| 16 | ✅ Appropriate tests | 126 backend + 31 frontend, enforced in CI | `backend/tests/`, CI workflow |
+| 16 | ✅ Appropriate tests | 132 backend + 31 frontend, enforced in CI | `backend/tests/`, CI workflow |
 | 17 | ✅ Code in a Git repository | Public GitHub repository, CI badge green | <https://github.com/Xocket/aemet-antarctica-api> |
 
 ## Part 2: Source protection and scaling

@@ -87,7 +87,7 @@ maintain and expand:
   \item \textbf{Maintainable and expandable.} Every seam is a real boundary
         (swapping the upstream client, the storage engine or the aggregator
         touches exactly one module), Alembic migrations, eight ADRs
-        justifying each choice, and 126 backend + 31 frontend tests as a
+        justifying each choice, and 132 backend + 31 frontend tests as a
         safety net.
 \end{itemize}
 
@@ -182,7 +182,7 @@ them, but because accountability matters:
 \subsection{Guardrails}
 
 AI output was treated as a draft. Four mechanical gates ran on every
-change: mypy (strict), ruff, the full pytest suite (126 tests, 90\%
+change: mypy (strict), ruff, the full pytest suite (132 tests, 91\%
 coverage) and the frontend lint/test/build. These gates, not trust in the
 assistant, are what made the result reliable. CI enforces the same gates
 on every push.
@@ -226,7 +226,7 @@ users safely, plus a simple frontend.
         projection, light/dark themes, an IANA timezone combobox, campaign-
         preset date range picker, CSV download split-button, cache status
         strip and an operations log panel.
-  \item \textbf{Engineering:} 126 backend tests + 31 frontend tests, mypy
+  \item \textbf{Engineering:} 132 backend tests + 31 frontend tests, mypy
         strict, ruff, GitHub Actions CI, Docker Compose, Alembic migrations,
         eight Architecture Decision Records (ADRs) and a full requirements
         traceability matrix (\texttt{docs/REQUIREMENTS.md}).
@@ -271,7 +271,7 @@ FR-8 & 0--3 data types, 0 = all & \texttt{api/v1/schemas.py} & \texttt{test\_api
 FR-9 & Field mapping (nombre/fhora/temp/pres/vel) & \texttt{aemet/parser.py} & \texttt{test\_parser*.py} + live fixture \\
 FR-10 & Output CET/CEST with offset & \texttt{domain/timezones.py} & \texttt{test\_dst.py} \\
 FR-11 & DST behaviour confirmed & \texttt{tests/unit/test\_dst.py} & 15 dedicated tests \\
-FR-12 & Appropriate tests & \texttt{tests/} (126 total) & CI \\
+FR-12 & Appropriate tests & \texttt{tests/} (132 total) & CI \\
 FR-13 & Git repository & public GitHub repo & commit history \\
 FR-14 & SQLite, DB best practices & \texttt{app/db/} + Alembic & \texttt{test\_repository.py} \\
 FR-15 & Cache to avoid source overload & \texttt{sync/service.py} & \texttt{test\_sync\_service.py} \\
@@ -302,7 +302,12 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
         computed in the station's zone. Both Antarctic stations operate on
         UTC (no DST applies), but the engine is generic: tests exercise
         Madrid as a station zone and verify bucket boundaries shift across a
-        DST transition and a 23-hour day is reported correctly.
+        DST transition and a 23-hour day is reported correctly. With
+        complete data the mean of a coarser level equals the raw mean (all
+        buckets are equally weighted); when samples are missing, a partial
+        bucket at one level is weighted equally with a full one, so coarse
+        and fine means differ slightly. That is expected behaviour, covered
+        by the partial-bucket tests.
   \item[AMB-5 (source timestamps).] Verified against the live API: AEMET
         publishes \texttt{fhora} as UTC with a \texttt{Z} suffix, and uses
         the string \texttt{"NaN"} for missing values. The parser maps both
@@ -436,14 +441,15 @@ in-memory ring buffer and exposed through \texttt{GET /api/v1/admin/logs}
 (minimum-level filter, JSON or CSV download, bearer-guarded). The settings
 drawer gains a small operations panel rendering the same tail, so a report
 like \emph{query X failed at 10:42} can be answered from the browser in
-seconds via the echoed request id. The same drawer also shows per-station
-cache statistics (stored days and records, from
-\texttt{GET /api/v1/admin/stats}) and can clear the cache per station
-(\texttt{POST /api/v1/admin/cache/clear}), both authenticated with the
-admin token stored in the browser. The tail and the cache stats poll while
-the drawer is open, so the effect of a long query (its request lines, its
-stream events, its cached days) is visible within seconds. The light theme
-is the default; the dark theme is a stored preference, never forced.
+seconds via the echoed request id. The same drawer shows per-station
+cache statistics (stored days and records, part of the public
+\texttt{/stations} catalogue) and can clear the cache per station
+(\texttt{POST /api/v1/admin/cache/clear}); only the clear is
+authenticated, with the admin token stored in the browser. The tail and
+the cache stats poll while the drawer is open, so the effect of a long
+query (its request lines, its stream events, its cached days) is visible
+within seconds. The light theme is the default; the dark theme is a
+stored preference, never forced.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
 small-multiples timeseries with synchronised cursors, per-metric MIN/AVG/MAX
@@ -482,7 +488,7 @@ backup commands, is documented in the README under Option~A.
 \section{Testing strategy}
 
 \begin{itemize}
-  \item \textbf{Backend Unit} (95 tests): parser incl.\ live-fixture shapes and
+  \item \textbf{Backend Unit} (96 tests): parser incl.\ live-fixture shapes and
         \texttt{"NaN"} handling; the timezone/DST engine; aggregation
         (bucket boundaries, partial buckets, null-safe means, station-zone
         attribution); token bucket (deterministic fake clock + recorded
@@ -493,13 +499,15 @@ backup commands, is documented in the README under Option~A.
         absence caching, single-flight, malformed-counter propagation); the
         migration runner (fresh database, legacy-volume stamp-and-upgrade,
         idempotent re-runs).
-  \item \textbf{Backend Integration} (31 tests): full ASGI stack with mocked
+  \item \textbf{Backend Integration} (36 tests): full ASGI stack with mocked
         upstream. The suite covers happy paths, the validation matrix (bad
         datetime, offset-in-input, bad tz, unknown station, inverted range,
         span guard), envelope shape, malformed-record reporting, CSV,
-        request-ID echo, 503-when-unconfigured, summary/stations/admin, and
-        the SSE streaming contract (ordered progress events, live
-        incremental preview rows, done $\equiv$ /observations equivalence).
+        request-ID echo, 503-when-unconfigured, summary/stations/admin (log
+        tail, cache clear, public cache stats), request-lifecycle and stream
+        logging into the ring buffer, and the SSE streaming contract
+        (ordered progress events, live incremental preview rows, done
+        $\equiv$ /observations equivalence).
   \item \textbf{Frontend Vitest} (31 tests): query-string building (types/tz/format rules),
         SSE hook consumption (progress/data/done ordering, short-window
         fallback, cancellation, error surfacing), real-coordinate projection
@@ -510,7 +518,7 @@ backup commands, is documented in the README under Option~A.
         development and recorded the committed fixture.
 \end{itemize}
 
-Coverage: 90\% backend (126/126 tests passing; strict mypy clean; ruff clean; both enforced in CI
+Coverage: 91\% backend (132/132 tests passing; strict mypy clean; ruff clean; both enforced in CI
 alongside the frontend lint/test/build and Docker image builds).
 
 %----------------------------------------------------------------------

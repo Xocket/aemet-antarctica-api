@@ -44,7 +44,7 @@ cd frontend && npm install && npm run dev
 ## What it does
 
 - **API** for temperature, pressure and wind speed, 10-minute granularity, raw or aggregated (hourly / daily / monthly), times in Europe/Madrid with the correct DST offset.
-- **Cache** in SQLite: cache-first reads, single-flight merging, token-bucket rate limiting, batched upserts, WAL mode. Admin endpoints (`/admin/*`) show the log tail and cache stats, and can clear the cache; they are protected by a token.
+- **Cache** in SQLite: cache-first reads, single-flight merging, token-bucket rate limiting, batched upserts, WAL mode. Cache stats are public (stations list); the log tail and the cache clear are token-protected admin tools.
 - **Web app**: table (sortable, paginated, CSV/JSON download), timeseries charts, wind-energy feasibility panel, polar station map, streaming progress for long queries.
 
 ## API reference

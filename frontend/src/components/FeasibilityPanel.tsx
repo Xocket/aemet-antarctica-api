@@ -5,7 +5,7 @@ import React, { useMemo } from "react";
 import { useSettings } from "../context/SettingsContext";
 import type { Row } from "../types/api";
 import { formatMetric } from "../utils/formatters";
-import { IconWind } from "./Icons";
+import { IconInfo, IconWind } from "./Icons";
 
 interface FeasibilityPanelProps {
   rows: Row[];
@@ -112,6 +112,20 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
           <div className="feasibility-metric-head">
             <span className="feasibility-metric-label">MEAN WIND VELOCITY</span>
             <span className="feasibility-metric-tag font-tabular">hub height calc</span>
+            <span
+              className="metric-info-anchor"
+              tabIndex={0}
+              title="About mean wind velocity"
+              aria-label="About mean wind velocity"
+            >
+              <IconInfo size={13} />
+              <span className="metric-info-tooltip" role="tooltip">
+                Directly from the queried data: the arithmetic mean of the 10-minute wind
+                samples. The "hub height calc" tag is aspirational — no hub-height
+                extrapolation is applied; a real wind study would scale from the ~10 m
+                measurement height to the turbine hub.
+              </span>
+            </span>
           </div>
           <div className="feasibility-metric-main font-tabular">
             <span className="metric-huge-num">{formatMetric(stats.avgSpeed, "speed", decimalPrecision, decimalSeparator)}</span>
@@ -134,6 +148,20 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
           <div className="feasibility-metric-head">
             <span className="feasibility-metric-label">WIND POWER DENSITY (WPD)</span>
             <span className="feasibility-metric-tag font-tabular">0.5·ρ·E[v³]</span>
+            <span
+              className="metric-info-anchor"
+              tabIndex={0}
+              title="About wind power density"
+              aria-label="About wind power density"
+            >
+              <IconInfo size={13} />
+              <span className="metric-info-tooltip" role="tooltip">
+                Computed from the queried data as 0.5·ρ·E[v³] over all samples. Air density
+                ρ comes from the ideal gas law using the window's average station pressure
+                and temperature. Liberty: ρ is a window average, not per-sample, and
+                humidity is not modelled.
+              </span>
+            </span>
           </div>
           <div className="feasibility-metric-main font-tabular">
             <span className="metric-huge-num">{formatMetric(stats.powerDensity, undefined, 0, decimalSeparator)}</span>
@@ -156,6 +184,18 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
           <div className="feasibility-metric-head">
             <span className="feasibility-metric-label">SUB-ZERO DE-ICING EXPOSURE</span>
             <span className="feasibility-metric-tag font-tabular">T &lt; 0°C</span>
+            <span
+              className="metric-info-anchor"
+              tabIndex={0}
+              title="About sub-zero exposure"
+              aria-label="About sub-zero exposure"
+            >
+              <IconInfo size={13} />
+              <span className="metric-info-tooltip" role="tooltip">
+                Straight from the data: the share of queried samples with temperature below
+                0 °C. No liberties taken.
+              </span>
+            </span>
           </div>
           <div className="feasibility-metric-main font-tabular">
             <span className="metric-huge-num">{formatMetric(stats.subZeroPct, undefined, 1, decimalSeparator)}</span>
@@ -178,6 +218,19 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
           <div className="feasibility-metric-head">
             <span className="feasibility-metric-label">GALE CUT-OUT RISK</span>
             <span className="feasibility-metric-tag font-tabular">v &gt; 15 m/s</span>
+            <span
+              className="metric-info-anchor"
+              tabIndex={0}
+              title="About gale cut-out risk"
+              aria-label="About gale cut-out risk"
+            >
+              <IconInfo size={13} />
+              <span className="metric-info-tooltip" role="tooltip">
+                Straight from the data: the share of queried samples with wind speed above
+                15 m/s. Liberty: 15 m/s is our chosen cut-out proxy — real turbines follow
+                manufacturer-specific cut-out curves.
+              </span>
+            </span>
           </div>
           <div className="feasibility-metric-main font-tabular">
             <span className="metric-huge-num">{formatMetric(stats.galePct, undefined, 1, decimalSeparator)}</span>

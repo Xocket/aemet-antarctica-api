@@ -32,7 +32,7 @@ interface DataTableProps {
 const columnHelper = createColumnHelper<Row>();
 
 export const DataTable = React.memo(function DataTable({ rows, aggregation, types }: DataTableProps) {
-  const { timeFormat, decimalPrecision } = useSettings();
+  const { timeFormat, decimalPrecision, decimalSeparator } = useSettings();
 
   // DEFAULT SORT: Chronological ascending by date (earliest first)
   const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: false }]);
@@ -110,7 +110,7 @@ export const DataTable = React.memo(function DataTable({ rows, aggregation, type
           header: `${label} (${unit})`,
           cell: (info) => {
             const rawVal = info.getValue() as number | null | undefined;
-            const formatted = formatMetric(rawVal, metric, decimalPrecision);
+            const formatted = formatMetric(rawVal, metric, decimalPrecision, decimalSeparator);
             return (
               <span className={`cell-metric cell-metric-${metric} font-tabular`}>
                 {formatted}
@@ -122,7 +122,7 @@ export const DataTable = React.memo(function DataTable({ rows, aggregation, type
     }
 
     return cols;
-  }, [aggregation, activeMetrics, decimalPrecision, timeFormat, dstInfo, rows]);
+  }, [aggregation, activeMetrics, decimalPrecision, decimalSeparator, timeFormat, dstInfo, rows]);
 
   const table = useReactTable({
     data: rows,

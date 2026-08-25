@@ -108,6 +108,7 @@ async def _event_generator(
     started = time.monotonic()
     days_done = 0
     records_so_far = 0
+    any_upstream_fetch = False
 
     try:
         for chunk_start, chunk_end in spans:
@@ -119,6 +120,8 @@ async def _event_generator(
                 types=frozenset(Metric),
             )
             chunk_result = await service.get_observations(chunk_request)
+            if not chunk_result.cache.hit:
+                any_upstream_fetch = True
             days_done += max(1, (chunk_end - chunk_start).days)
             records_so_far += len(chunk_result.rows)
 
@@ -146,8 +149,8 @@ async def _event_generator(
                 {"rows": [row.as_dict() for row in chunk_result.rows]},
             )
 
-        # All chunks are persisted: mark the full span covered so the final
-        # read is a pure cache hit (no re-fetch of the whole range).
+        # All chunks are persisted: mark the full span covered so subsequent
+        # reads are pure cache hits (no re-fetch of the whole range).
         await service.mark_window_synced(request.station, aligned_start, aligned_end)
 
         final = await service.get_observations(request)

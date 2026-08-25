@@ -60,7 +60,7 @@ describe("TelemetrySummaryStrip", () => {
     expect(screen.getByText(/Base Antártica Española Juan Carlos I/i)).toBeInTheDocument();
     expect(screen.getByText(/WMO 89064/i)).toBeInTheDocument();
     expect(screen.getByText(/CACHE HIT/i)).toBeInTheDocument();
-    expect(screen.getByText(/12 ms/i)).toBeInTheDocument();
+    expect(screen.getByText(/12ms/i)).toBeInTheDocument();
 
     // Check statistical aggregates
     expect(screen.getByText(/TEMPERATURE/i)).toBeInTheDocument();

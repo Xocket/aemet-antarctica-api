@@ -7,7 +7,7 @@
 
 import React from "react";
 
-import type { Metric, QueryFilters } from "../types/api";
+import type { Aggregation, Metric, QueryFilters } from "../types/api";
 import { POLAR_STATIONS } from "../types/stations";
 import { IconGauge, IconThermometer, IconWikipedia, IconWind } from "./Icons";
 import { ModernDateRangePicker } from "./ModernDateRangePicker";
@@ -63,8 +63,8 @@ export function AnalysisToolbar({
 
   return (
     <form className={`analysis-toolbar-form ${isCollapsed ? "is-collapsed" : ""}`} onSubmit={handleSubmit} data-testid="analysis-toolbar">
-      {/* 1. Meteorological Stations Section (Collapsible) */}
-      {!isCollapsed && (
+      {/* 1. Meteorological Stations Section (Smooth Collapsible Animated Wrapper) */}
+      <div className={`stations-section-collapsible-wrapper ${isCollapsed ? "is-collapsed" : ""}`}>
         <div className="stations-section-container">
           <div className="stations-section-header">
             <span className="stations-section-title">METEOROLOGICAL RESEARCH STATIONS</span>
@@ -90,16 +90,20 @@ export function AnalysisToolbar({
                 <div
                   key={st.id}
                   className={`station-card-module ${isSelected ? "selected" : ""}`}
+                  onClick={() => !loading && onChange({ ...filters, station: st.slug })}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      if (!loading) onChange({ ...filters, station: st.slug });
+                    }
+                  }}
+                  aria-pressed={isSelected}
+                  title={`Select ${st.name}`}
                 >
                   {/* Station Selection Trigger (Left Side) */}
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={loading}
-                    onClick={() => onChange({ ...filters, station: st.slug })}
-                    className="station-card-select-trigger"
-                  >
+                  <div className="station-card-select-trigger">
                     <div className="station-card-identity">
                       <div className="station-card-name-row">
                         <span className="station-card-name">{st.name}</span>
@@ -109,7 +113,7 @@ export function AnalysisToolbar({
                         <span className="station-island-tag">{st.island} · Elevation {st.elevation}m</span>
                       </div>
                     </div>
-                  </button>
+                  </div>
 
                   {/* Knowledge & External Map Links (Right Side) */}
                   <div className="station-card-actions">
@@ -154,7 +158,7 @@ export function AnalysisToolbar({
             })}
           </div>
         </div>
-      )}
+      </div>
 
       {/* 2. Observation Window, Timezone, Channels & Primary Actions Row */}
       <div className={`toolbar-row-secondary ${isCollapsed ? "is-collapsed-row" : ""}`}>
@@ -200,6 +204,22 @@ export function AnalysisToolbar({
             onChange={(tz) => onChange({ ...filters, tz })}
             disabled={loading}
           />
+        </div>
+
+        <div className="toolbar-segment toolbar-aggregation-segment">
+          <label className="toolbar-label">AGGREGATION</label>
+          <select
+            className="toolbar-select font-tabular"
+            value={filters.aggregation}
+            onChange={(e) => onChange({ ...filters, aggregation: e.target.value as Aggregation })}
+            disabled={loading}
+            aria-label="Temporal Aggregation"
+          >
+            <option value="none">Raw (10-Min)</option>
+            <option value="hourly">Hourly Mean</option>
+            <option value="daily">Daily Mean</option>
+            <option value="monthly">Monthly Mean</option>
+          </select>
         </div>
 
         {/* 3. Channels Selector with SVG Background Landscape */}

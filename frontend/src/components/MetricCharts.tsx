@@ -6,6 +6,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,7 +15,7 @@ import {
 
 import { useSettings } from "../context/SettingsContext";
 import type { Metric, Row } from "../types/api";
-import type { DecimalPrecision, TimeFormat } from "../types/settings";
+import type { DecimalPrecision, DecimalSeparator, TimeFormat } from "../types/settings";
 import {
   formatDateTime,
   formatMetric,
@@ -40,11 +41,12 @@ interface CustomTooltipProps {
   }>;
   label?: string;
   focusedMetric?: Metric;
+  timeFormat: TimeFormat;
+  decimalPrecision: DecimalPrecision;
+  decimalSeparator: DecimalSeparator;
 }
 
-function ChartTooltip({ active, payload, focusedMetric }: CustomTooltipProps) {
-  const { timeFormat, decimalPrecision } = useSettings();
-
+function ChartTooltip({ active, payload, focusedMetric, timeFormat, decimalPrecision, decimalSeparator }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -61,7 +63,7 @@ function ChartTooltip({ active, payload, focusedMetric }: CustomTooltipProps) {
           if (focusedMetric && metricKey !== focusedMetric) return null;
           const label = METRIC_LABELS[metricKey] ?? metricKey;
           const unit = METRIC_UNITS[metricKey] ?? "";
-          const valFormatted = formatMetric(item.value, metricKey, decimalPrecision);
+          const valFormatted = formatMetric(item.value, metricKey, decimalPrecision, decimalSeparator);
 
           return (
             <div key={metricKey} className="tooltip-row">
@@ -69,7 +71,7 @@ function ChartTooltip({ active, payload, focusedMetric }: CustomTooltipProps) {
                 <span className="tooltip-dot" style={{ backgroundColor: item.color }} />
                 <span>{label}</span>
               </div>
-              <span className="tooltip-row-value">
+              <span className="tooltip-row-value font-tabular">
                 {valFormatted} {unit}
               </span>
             </div>
@@ -84,80 +86,62 @@ function ChartTooltip({ active, payload, focusedMetric }: CustomTooltipProps) {
 }
 
 function calculateDomain(rows: Row[], metric: Metric): [number, number] {
-  const values = rows
+  const vals = rows
     .map((r) => r[metric])
     .filter((v): v is number => v !== null && v !== undefined && !Number.isNaN(v));
 
-  if (values.length === 0) {
-    return [0, 10];
-  }
-
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min;
-  const padding = range === 0 ? Math.abs(min) * 0.1 || 1 : range * 0.15;
-
-  return [
-    Math.floor((min - padding) * 10) / 10,
-    Math.ceil((max + padding) * 10) / 10,
-  ];
+  if (vals.length === 0) return [0, 100];
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const padding = (max - min) * 0.08 || 2;
+  return [Math.floor(min - padding), Math.ceil(max + padding)];
 }
 
-function calculateStats(rows: Row[], metric: Metric, precision: DecimalPrecision = 1) {
-  const values = rows
+function calculateStats(
+  rows: Row[],
+  metric: Metric,
+  precision: DecimalPrecision = 2,
+  separator: DecimalSeparator = "dot",
+): { min: string; max: string; avg: string } {
+  const vals = rows
     .map((r) => r[metric])
     .filter((v): v is number => v !== null && v !== undefined && !Number.isNaN(v));
 
-  if (values.length === 0) {
-    return { min: "—", max: "—", avg: "—" };
-  }
+  if (vals.length === 0) return { min: "—", max: "—", avg: "—" };
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
 
   return {
-    min: formatMetric(min, metric, precision),
-    max: formatMetric(max, metric, precision),
-    avg: formatMetric(avg, metric, precision),
+    min: formatMetric(min, metric, precision, separator),
+    max: formatMetric(max, metric, precision, separator),
+    avg: formatMetric(avg, metric, precision, separator),
   };
 }
 
-function downsampleForChart(rows: Row[], targetCount = 600): Row[] {
+function downsampleForChart(rows: Row[], targetCount: number = 600): Row[] {
   if (rows.length <= targetCount) return rows;
-
-  const result: Row[] = [rows[0]]; // keep first
-  const bucketSize = (rows.length - 2) / (targetCount - 2);
-
-  for (let i = 0; i < targetCount - 2; i++) {
-    const startIdx = Math.floor(i * bucketSize) + 1;
-    const endIdx = Math.min(Math.floor((i + 1) * bucketSize) + 1, rows.length - 1);
-    const midIdx = Math.floor((startIdx + endIdx) / 2);
-    if (midIdx < rows.length - 1) {
-      result.push(rows[midIdx]);
-    }
+  const step = (rows.length - 1) / (targetCount - 1);
+  const sampled: Row[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    const idx = Math.min(Math.round(i * step), rows.length - 1);
+    sampled.push(rows[idx]);
   }
-
-  result.push(rows[rows.length - 1]); // keep last
-  return result;
+  return sampled;
 }
 
-function generateChartTicks(chartRows: Row[]): string[] {
-  if (chartRows.length <= 8) {
-    return chartRows.map((r) => r.datetime);
-  }
-  const tickCount = 6;
-  const step = (chartRows.length - 1) / (tickCount - 1);
+function generateChartTicks(chartData: Row[]): string[] {
+  if (chartData.length <= 1) return [];
+  const maxTicks = 7;
+  const step = Math.ceil(chartData.length / maxTicks);
   const ticks: string[] = [];
-  const seen = new Set<string>();
-
-  for (let i = 0; i < tickCount; i++) {
-    const idx = Math.min(Math.round(i * step), chartRows.length - 1);
-    const dt = chartRows[idx].datetime;
-    if (!seen.has(dt)) {
-      seen.add(dt);
-      ticks.push(dt);
-    }
+  for (let i = 0; i < chartData.length; i += step) {
+    ticks.push(chartData[i].datetime);
+  }
+  const lastDatetime = chartData[chartData.length - 1].datetime;
+  if (!ticks.includes(lastDatetime)) {
+    ticks.push(lastDatetime);
   }
   return ticks;
 }
@@ -168,46 +152,44 @@ function formatChartTick(
   diffDays: number,
 ): string {
   if (!isoString) return "";
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return isoString;
 
-  // Multi-year/multi-month (e.g. 1 year of data): format as "Jul 2026", "Aug 2026"
-  if (diffDays > 180) {
-    return new Intl.DateTimeFormat("en-GB", {
+  if (diffDays > 365) {
+    return d.toLocaleDateString("en-US", {
       month: "short",
-      year: "numeric",
-    }).format(date);
+      year: "2-digit",
+      timeZone: "UTC",
+    });
   }
-  // Medium range (15 - 180 days): format as "15 Jul", "1 Aug"
-  if (diffDays > 15) {
-    return new Intl.DateTimeFormat("en-GB", {
+  if (diffDays > 30) {
+    return d.toLocaleDateString("en-US", {
+      month: "short",
       day: "numeric",
-      month: "short",
-    }).format(date);
+      timeZone: "UTC",
+    });
   }
-  // Multi-day (2 - 15 days): format as "10 Feb", "11 Feb"
   if (diffDays > 2) {
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
+    return d.toLocaleDateString("en-US", {
       month: "short",
-    }).format(date);
+      day: "numeric",
+      hour: timeFormat === "24h" ? "2-digit" : "numeric",
+      hour12: timeFormat === "12h",
+      timeZone: "UTC",
+    });
   }
-  // Within 1-2 days: format as "14:00"
   return formatTime(isoString, timeFormat);
 }
 
 export const MetricCharts = React.memo(function MetricCharts({ rows, types }: MetricChartsProps) {
-  const { chartViewMode, setChartViewMode, timeFormat, decimalPrecision } = useSettings();
+  const { chartViewMode, setChartViewMode, timeFormat, decimalPrecision, decimalSeparator } = useSettings();
 
-  // Fetched metrics available in dataset
   const fetchedMetrics = useMemo(() => {
     return types.length > 0 ? types : (["temperature", "pressure", "speed"] as Metric[]);
   }, [types]);
 
-  // Local visible metrics state for instant interactive chart filtering
   const [visibleMetrics, setVisibleMetrics] = React.useState<Metric[]>(fetchedMetrics);
 
-  // Sync visible metrics when fetched types change
   React.useEffect(() => {
     setVisibleMetrics(fetchedMetrics);
   }, [fetchedMetrics]);
@@ -216,7 +198,6 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
     if (!fetchedMetrics.includes(metric)) return;
     setVisibleMetrics((prev) => {
       if (prev.includes(metric)) {
-        // If unselecting the last visible metric, reset to all fetched metrics
         if (prev.length === 1) return fetchedMetrics;
         return prev.filter((m) => m !== metric);
       }
@@ -228,7 +209,6 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
     return visibleMetrics.filter((m) => fetchedMetrics.includes(m));
   }, [visibleMetrics, fetchedMetrics]);
 
-  // Downsample to max 600 points for 60fps charting performance
   const chartData = useMemo(() => downsampleForChart(rows, 600), [rows]);
 
   const diffDays = useMemo(() => {
@@ -237,6 +217,43 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
     const last = new Date(rows[rows.length - 1].datetime);
     return Math.max(1, Math.abs(last.getTime() - first.getTime()) / (1000 * 3600 * 24));
   }, [rows]);
+
+  const monthSegments = useMemo(() => {
+    if (chartData.length < 15 || diffDays < 25) return [];
+    const segments: { start: string; end: string; isEven: boolean }[] = [];
+    let currentMonthKey = "";
+    let startDatetime = "";
+    let monthIndex = 0;
+
+    chartData.forEach((row, idx) => {
+      const d = new Date(row.datetime);
+      if (isNaN(d.getTime())) return;
+      const monthKey = `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+
+      if (monthKey !== currentMonthKey) {
+        if (currentMonthKey !== "" && startDatetime) {
+          segments.push({
+            start: startDatetime,
+            end: chartData[idx - 1].datetime,
+            isEven: monthIndex % 2 === 1,
+          });
+          monthIndex++;
+        }
+        currentMonthKey = monthKey;
+        startDatetime = row.datetime;
+      }
+    });
+
+    if (startDatetime && chartData.length > 0) {
+      segments.push({
+        start: startDatetime,
+        end: chartData[chartData.length - 1].datetime,
+        isEven: monthIndex % 2 === 1,
+      });
+    }
+
+    return segments;
+  }, [chartData, diffDays]);
 
   const chartTicks = useMemo(() => generateChartTicks(chartData), [chartData]);
   const showDots = rows.length <= 35;
@@ -251,14 +268,13 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
         <div className="charts-title-group">
           <h3 className="charts-heading">Timeseries Visualizer</h3>
           <span className="charts-subheading">
-            {chartViewMode === "overlay"
-              ? "Overlay View (Synchronized Multi-Axis)"
-              : "Small Multiples (Calibrated Independent Scales)"}
+            {chartViewMode === "small-multiples"
+              ? "Split Channels (Independent Calibrated Scales)"
+              : "Unified Overlay (Synchronized Multi-Axis)"}
             {rows.length > 1000 ? ` · Optimized (${rows.length.toLocaleString("en-GB")} records)` : ""}
           </span>
         </div>
 
-        {/* Interactive Channel Filters for Graph View (Bonus 4) */}
         <div className="chart-series-filter-group" role="group" aria-label="Toggle visible chart series">
           {(["temperature", "pressure", "speed"] as Metric[]).map((metric) => {
             const isFetched = fetchedMetrics.includes(metric);
@@ -291,35 +307,33 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
           })}
         </div>
 
-        {/* View Mode Toggle: Overlay on Left (Default), Small Multiples on Right (Bonus 3) */}
         <div className="chart-view-toggle">
-          <button
-            type="button"
-            className={`view-toggle-btn ${chartViewMode === "overlay" ? "active" : ""}`}
-            onClick={() => setChartViewMode("overlay")}
-            title="Combined Multi-Axis Overlay"
-          >
-            <IconLayers size={14} />
-            <span>Overlay View</span>
-          </button>
           <button
             type="button"
             className={`view-toggle-btn ${chartViewMode === "small-multiples" ? "active" : ""}`}
             onClick={() => setChartViewMode("small-multiples")}
-            title="Small Multiples (Independent Calibrated Scales)"
+            title="Split Channels (Independent Calibrated Scales)"
           >
             <IconLayoutGrid size={14} />
-            <span>Small Multiples</span>
+            <span>Split Channels</span>
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn ${chartViewMode === "overlay" ? "active" : ""}`}
+            onClick={() => setChartViewMode("overlay")}
+            title="Unified Overlay (Synchronized Multi-Axis)"
+          >
+            <IconLayers size={14} />
+            <span>Unified Overlay</span>
           </button>
         </div>
       </div>
 
       {chartViewMode === "small-multiples" ? (
-        /* Small Multiples: One focused mini-chart per active metric */
         <div className="small-multiples-grid">
           {activeMetrics.map((metric) => {
             const domain = calculateDomain(rows, metric);
-            const stats = calculateStats(rows, metric, decimalPrecision);
+            const stats = calculateStats(rows, metric, decimalPrecision, decimalSeparator);
             const color = METRIC_COLORS[metric];
             const label = METRIC_LABELS[metric];
             const unit = METRIC_UNITS[metric];
@@ -350,7 +364,7 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                 </div>
 
                 <div className="mini-chart-body">
-                  <ResponsiveContainer width="100%" height={165}>
+                  <ResponsiveContainer width="100%" height={165} debounce={50}>
                     <LineChart
                       data={chartData}
                       syncId="aemet-antarctica-sync"
@@ -361,6 +375,17 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                         stroke="var(--color-border-subtle)"
                         vertical={false}
                       />
+                      {monthSegments
+                        .filter((seg) => seg.isEven)
+                        .map((seg) => (
+                          <ReferenceArea
+                            key={`month-${seg.start}`}
+                            x1={seg.start}
+                            x2={seg.end}
+                            fill="rgba(128, 128, 128, 0.05)"
+                            ifOverflow="extendDomain"
+                          />
+                        ))}
                       <XAxis
                         dataKey="datetime"
                         ticks={chartTicks}
@@ -376,11 +401,11 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                         tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
                         tickLine={false}
                         tickMargin={6}
-                        tickFormatter={(val) => formatMetric(val, metric, decimalPrecision)}
+                        tickFormatter={(val) => formatMetric(val, metric, decimalPrecision, decimalSeparator)}
                         width={55}
                       />
                       <Tooltip
-                        content={<ChartTooltip focusedMetric={metric} />}
+                        content={<ChartTooltip focusedMetric={metric} timeFormat={timeFormat} decimalPrecision={decimalPrecision} decimalSeparator={decimalSeparator} />}
                         isAnimationActive={false}
                       />
                       <Line
@@ -400,14 +425,24 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
           })}
         </div>
       ) : (
-        /* Combined Overlay Mode */
         <div className="overlay-chart-card">
-          <ResponsiveContainer width="100%" height={320}>
+          <ResponsiveContainer width="100%" height={320} debounce={50}>
             <LineChart
               data={chartData}
               margin={{ top: 10, right: 25, left: 10, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" />
+              {monthSegments
+                .filter((seg) => seg.isEven)
+                .map((seg) => (
+                  <ReferenceArea
+                    key={`month-overlay-${seg.start}`}
+                    x1={seg.start}
+                    x2={seg.end}
+                    fill="rgba(128, 128, 128, 0.05)"
+                    ifOverflow="extendDomain"
+                  />
+                ))}
               <XAxis
                 dataKey="datetime"
                 ticks={chartTicks}
@@ -421,8 +456,8 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                 orientation="left"
                 stroke={METRIC_COLORS.temperature.primary}
                 tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-                tickFormatter={(v) => `${v}°C`}
-                width={50}
+                tickFormatter={(v) => `${formatMetric(v, "temperature", decimalPrecision, decimalSeparator)}°C`}
+                width={55}
                 hide={!activeMetrics.includes("temperature")}
               />
               <YAxis
@@ -430,8 +465,8 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                 orientation="right"
                 stroke={METRIC_COLORS.pressure.primary}
                 tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-                tickFormatter={(v) => `${v}hPa`}
-                width={65}
+                tickFormatter={(v) => `${formatMetric(v, "pressure", decimalPrecision, decimalSeparator)}hPa`}
+                width={70}
                 hide={!activeMetrics.includes("pressure")}
               />
               <YAxis
@@ -439,11 +474,14 @@ export const MetricCharts = React.memo(function MetricCharts({ rows, types }: Me
                 orientation="right"
                 stroke={METRIC_COLORS.speed.primary}
                 tick={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-                tickFormatter={(v) => `${v}m/s`}
-                width={50}
+                tickFormatter={(v) => `${formatMetric(v, "speed", decimalPrecision, decimalSeparator)}m/s`}
+                width={55}
                 hide={!activeMetrics.includes("speed")}
               />
-              <Tooltip content={<ChartTooltip />} isAnimationActive={false} />
+              <Tooltip
+                content={<ChartTooltip timeFormat={timeFormat} decimalPrecision={decimalPrecision} decimalSeparator={decimalSeparator} />}
+                isAnimationActive={false}
+              />
               <Legend />
               {activeMetrics.includes("temperature") ? (
                 <Line

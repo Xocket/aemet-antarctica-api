@@ -1,7 +1,7 @@
 /** Centralized formatting utilities (single source of truth for numeric and temporal data). */
 
 import type { Metric, Row } from "../types/api";
-import type { DecimalPrecision, TimeFormat } from "../types/settings";
+import type { DecimalPrecision, DecimalSeparator, TimeFormat } from "../types/settings";
 
 export const METRIC_UNITS: Record<Metric, string> = {
   temperature: "°C",
@@ -25,21 +25,24 @@ export const METRIC_COLORS: Record<Metric, { primary: string; secondary: string 
 export function formatMetric(
   value: number | null | undefined,
   _metric?: Metric,
-  precision: DecimalPrecision = 2,
+  precision: DecimalPrecision | number = 2,
+  separator: DecimalSeparator = "dot",
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
   }
-  return value.toFixed(precision);
+  const formatted = value.toFixed(precision);
+  return separator === "comma" ? formatted.replace(".", ",") : formatted;
 }
 
-/** Format metric with unit appended (e.g. "-4.25 °C"). */
+/** Format metric with unit appended (e.g. "-4.25 °C" or "-4,25 °C"). */
 export function formatMetricWithUnit(
   value: number | null | undefined,
   metric: Metric,
-  precision: DecimalPrecision = 2,
+  precision: DecimalPrecision | number = 2,
+  separator: DecimalSeparator = "dot",
 ): string {
-  const formatted = formatMetric(value, metric, precision);
+  const formatted = formatMetric(value, metric, precision, separator);
   if (formatted === "—") return "—";
   return `${formatted} ${METRIC_UNITS[metric]}`;
 }

@@ -151,7 +151,7 @@ async def test_stream_emits_ordered_progress_data_done(client: AsyncClient[None,
 
 
 @respx.mock
-async def test_stream_aggregated_emits_no_data_events(
+async def test_stream_aggregated_emits_preview_data_events(
     client: AsyncClient[None, None],
 ) -> None:
     mock_full_window()
@@ -163,7 +163,7 @@ async def test_stream_aggregated_emits_no_data_events(
     events = parse_sse(response.text)
     names = [name for name, _ in events]
     assert names.count("progress") == 3
-    assert "data" not in names  # aggregated queries skip the raw preview firehose
+    assert "data" in names  # emits live preview chunks
     done_payload = events[-1][1]
     assert isinstance(done_payload, dict)
     assert done_payload["meta"]["aggregation"] == "daily"

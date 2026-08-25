@@ -7,6 +7,7 @@ import {
   type ChartViewMode,
   DEFAULT_SETTINGS,
   type DecimalPrecision,
+  type DecimalSeparator,
   type Theme,
   type TimeFormat,
 } from "../types/settings";
@@ -18,11 +19,13 @@ interface SettingsContextType {
   theme: Theme;
   timeFormat: TimeFormat;
   decimalPrecision: DecimalPrecision;
+  decimalSeparator: DecimalSeparator;
   chartViewMode: ChartViewMode;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
   setTimeFormat: (format: TimeFormat) => void;
   setDecimalPrecision: (precision: DecimalPrecision) => void;
+  setDecimalSeparator: (separator: DecimalSeparator) => void;
   setChartViewMode: (mode: ChartViewMode) => void;
   updateSettings: (updates: Partial<AppSettings>) => void;
 }
@@ -77,6 +80,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const setTimeFormat = (timeFormat: TimeFormat) => updateSettings({ timeFormat });
   const setDecimalPrecision = (decimalPrecision: DecimalPrecision) =>
     updateSettings({ decimalPrecision });
+  const setDecimalSeparator = (decimalSeparator: DecimalSeparator) =>
+    updateSettings({ decimalSeparator });
   const setChartViewMode = (chartViewMode: ChartViewMode) =>
     updateSettings({ chartViewMode });
 
@@ -87,11 +92,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         theme: settings.theme,
         timeFormat: settings.timeFormat,
         decimalPrecision: settings.decimalPrecision,
+        decimalSeparator: settings.decimalSeparator,
         chartViewMode: settings.chartViewMode,
         toggleTheme,
         setTheme,
         setTimeFormat,
         setDecimalPrecision,
+        setDecimalSeparator,
         setChartViewMode,
         updateSettings,
       }}

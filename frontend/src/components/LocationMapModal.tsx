@@ -45,9 +45,9 @@ export function LocationMapModal({
       <div className="location-map-modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-title-group">
-            <h3 className="modal-title">Antarctic Meteorological Network Map</h3>
+            <h3 className="modal-title">Observation Stations Map</h3>
             <p className="modal-subtitle">
-              South Shetland Islands · High-Resolution GSHHG Shoreline Geometry (Polar Stereographic)
+              South Shetland Islands · Click an island or station to select
             </p>
           </div>
           <button
@@ -66,15 +66,6 @@ export function LocationMapModal({
             onSelectStation={handleSelect}
             disabled={disabled}
           />
-        </div>
-
-        <div className="modal-footer-row">
-          <span className="modal-footer-hint">
-            Click on any station or island to select it and update your observation query.
-          </span>
-          <button type="button" className="secondary-btn btn-sm" onClick={onClose}>
-            Close Map
-          </button>
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ interface FeasibilityPanelProps {
 }
 
 export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, stationLabel }: FeasibilityPanelProps) {
-  const { decimalPrecision } = useSettings();
+  const { decimalPrecision, decimalSeparator } = useSettings();
 
   const stats = useMemo(() => {
     if (rows.length === 0) return null;
@@ -114,7 +114,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             <span className="feasibility-metric-tag font-tabular">hub height calc</span>
           </div>
           <div className="feasibility-metric-main font-tabular">
-            <span className="metric-huge-num">{formatMetric(stats.avgSpeed, "speed", decimalPrecision)}</span>
+            <span className="metric-huge-num">{formatMetric(stats.avgSpeed, "speed", decimalPrecision, decimalSeparator)}</span>
             <span className="metric-unit-text">m/s</span>
           </div>
           {/* Visual Wind Speed Bar: 0 to 25 m/s */}
@@ -125,7 +125,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             />
           </div>
           <div className="feasibility-metric-footer font-tabular">
-            <span>Peak 10-min Wind: <strong>{formatMetric(stats.maxSpeed, "speed", decimalPrecision)} m/s</strong></span>
+            <span>Peak 10-min Wind: <strong>{formatMetric(stats.maxSpeed, "speed", decimalPrecision, decimalSeparator)} m/s</strong></span>
           </div>
         </div>
 
@@ -136,7 +136,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             <span className="feasibility-metric-tag font-tabular">0.5·ρ·E[v³]</span>
           </div>
           <div className="feasibility-metric-main font-tabular">
-            <span className="metric-huge-num">{stats.powerDensity.toFixed(0)}</span>
+            <span className="metric-huge-num">{formatMetric(stats.powerDensity, undefined, 0, decimalSeparator)}</span>
             <span className="metric-unit-text">W/m²</span>
           </div>
           {/* Visual Power Density Bar */}
@@ -147,7 +147,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             />
           </div>
           <div className="feasibility-metric-footer font-tabular">
-            <span>Air Density (ρ): <strong>{stats.rhoApprox.toFixed(3)} kg/m³</strong></span>
+            <span>Air Density (ρ): <strong>{formatMetric(stats.rhoApprox, undefined, 3, decimalSeparator)} kg/m³</strong></span>
           </div>
         </div>
 
@@ -158,7 +158,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             <span className="feasibility-metric-tag font-tabular">T &lt; 0°C</span>
           </div>
           <div className="feasibility-metric-main font-tabular">
-            <span className="metric-huge-num">{stats.subZeroPct.toFixed(1)}</span>
+            <span className="metric-huge-num">{formatMetric(stats.subZeroPct, undefined, 1, decimalSeparator)}</span>
             <span className="metric-unit-text">% window</span>
           </div>
           {/* Visual Subzero Percentage Bar */}
@@ -169,7 +169,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             />
           </div>
           <div className="feasibility-metric-footer font-tabular">
-            <span>Min: <strong>{formatMetric(stats.minTemp, "temperature", decimalPrecision)} °C</strong> · Avg: <strong>{formatMetric(stats.avgTemp, "temperature", decimalPrecision)} °C</strong></span>
+            <span>Min: <strong>{formatMetric(stats.minTemp, "temperature", decimalPrecision, decimalSeparator)} °C</strong> · Avg: <strong>{formatMetric(stats.avgTemp, "temperature", decimalPrecision, decimalSeparator)} °C</strong></span>
           </div>
         </div>
 
@@ -180,7 +180,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             <span className="feasibility-metric-tag font-tabular">v &gt; 15 m/s</span>
           </div>
           <div className="feasibility-metric-main font-tabular">
-            <span className="metric-huge-num">{stats.galePct.toFixed(1)}</span>
+            <span className="metric-huge-num">{formatMetric(stats.galePct, undefined, 1, decimalSeparator)}</span>
             <span className="metric-unit-text">% time</span>
           </div>
           {/* Visual Gale Risk Bar */}
@@ -191,7 +191,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             />
           </div>
           <div className="feasibility-metric-footer font-tabular">
-            <span>Mean Station Pres: <strong>{formatMetric(stats.avgPres, "pressure", decimalPrecision)} hPa</strong></span>
+            <span>Mean Station Pres: <strong>{formatMetric(stats.avgPres, "pressure", decimalPrecision, decimalSeparator)} hPa</strong></span>
           </div>
         </div>
       </div>

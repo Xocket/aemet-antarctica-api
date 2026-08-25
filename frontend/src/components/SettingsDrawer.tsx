@@ -134,6 +134,30 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
             </p>
           </section>
 
+          {/* Decimal Separator (Dot vs Comma) */}
+          <section className="setting-group">
+            <label className="setting-label">Decimal Separator Format</label>
+            <div className="segmented-control">
+              <button
+                type="button"
+                className={`segment-btn ${settings.decimalSeparator === "dot" ? "active" : ""}`}
+                onClick={() => updateSettings({ decimalSeparator: "dot" })}
+              >
+                <span>Dot . (US/UK style)</span>
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${settings.decimalSeparator === "comma" ? "active" : ""}`}
+                onClick={() => updateSettings({ decimalSeparator: "comma" })}
+              >
+                <span>Comma , (EU style)</span>
+              </button>
+            </div>
+            <p className="setting-help">
+              Format numbers across tables, tooltips, and badges as 12.34 or 12,34.
+            </p>
+          </section>
+
           {/* Default Station Preference */}
           <section className="setting-group">
             <label className="setting-label" htmlFor="default-station-select">

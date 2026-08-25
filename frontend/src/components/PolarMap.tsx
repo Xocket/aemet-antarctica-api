@@ -28,47 +28,54 @@ interface PolarMapProps {
   };
 }
 
-const WIDTH = 960;
-const HEIGHT = 460;
+const WIDTH = 850;
+const HEIGHT = 850;
 
 const featureCollection = southShetlandData as unknown as ExtendedFeatureCollection;
 
-function islandClass(name: string): string {
-  switch (name) {
-    case "Livingston Island":
-      return "island-contour island-liv";
-    case "Deception Island":
-      return "island-contour island-dec";
-    default:
-      return "island-contour island-context";
-  }
+// Target focused islands to provide a dedicated 5x zoom on the two station islands
+const focusedCollection: ExtendedFeatureCollection = {
+  type: "FeatureCollection",
+  features: (featureCollection.features as ExtendedFeature[]).filter(
+    (f) =>
+      f.properties?.name === "Livingston Island" ||
+      f.properties?.name === "Deception Island" ||
+      f.properties?.name === "Snow Island",
+  ),
+};
+
+function islandClass(name: string, isSelected: boolean): string {
+  let base = "island-contour";
+  if (name === "Livingston Island") base += " island-liv clickable-island";
+  else if (name === "Deception Island") base += " island-dec clickable-island";
+  else base += " island-context";
+  if (isSelected) base += " island-selected";
+  return base;
 }
 
 export const PolarMap = React.memo(function PolarMap({
   selectedStation,
   onSelectStation,
   disabled,
-  liveTelemetry,
 }: PolarMapProps) {
-  // Fixed projection: rotate onto the Antarctic side, fit the whole
-  // preprocessed archipelago with margins — deterministic across loads.
+  // Ultra-focused 5x zoomed projection fitting Livingston and Deception islands
   const { projection, graticulePath, islands } = useMemo(() => {
     const proj = geoStereographic()
       .rotate([60.5, 0, 0])
       .fitExtent(
         [
-          [26, 20],
-          [WIDTH - 26, HEIGHT - 20],
+          [60, 60],
+          [WIDTH - 60, HEIGHT - 60],
         ],
-        featureCollection,
+        focusedCollection,
       );
     const generator = geoPath(proj);
     const graticule = geoGraticule()
       .extent([
-        [-63.4, -63.6],
-        [-56.4, -61.8],
+        [-62.0, -63.5],
+        [-59.0, -62.0],
       ])
-      .step([1, 1])();
+      .step([0.25, 0.25])();
     const features = (featureCollection.features as ExtendedFeature[]).map((feature) => ({
       name: String(feature.properties?.name ?? "island"),
       path: generator(feature) ?? "",
@@ -101,72 +108,75 @@ export const PolarMap = React.memo(function PolarMap({
       ? haversineKm(jci.latitude, jci.longitude, gdc.latitude, gdc.longitude).toFixed(1)
       : null;
 
-  return (
-    <div className="antarctic-map-card" data-testid="polar-geographic-map">
-      {/* Map Header */}
-      <div className="map-card-header">
-        <div className="map-heading-group">
-          <div className="map-title-row">
-            <h2 className="map-heading-title">Antarctic Meteorological Network Map</h2>
-            <span className="map-badge font-tabular">Polar Stereographic · NE 10m</span>
-          </div>
-          <p className="map-heading-subtitle">
-            Livingston &amp; Deception Islands · South Shetland archipelago ·{" "}
-            {baselineKm ?? "?"} km station baseline across Bransfield Strait
-          </p>
-        </div>
-      </div>
+  const handleIslandClick = (islandName: string) => {
+    if (disabled) return;
+    if (islandName === "Livingston Island") {
+      onSelectStation("juan_carlos_i");
+    } else if (islandName === "Deception Island") {
+      onSelectStation("gabriel_de_castilla");
+    }
+  };
 
-      {/* Interactive Canvas */}
+  return (
+    <div className="antarctic-map-card square-map-card" data-testid="polar-geographic-map">
+      {/* Interactive 1:1 Square Map Canvas */}
       <div className="map-canvas-container">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="antarctic-svg"
+          className="antarctic-svg square-svg"
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label="Geographic map of Spanish Antarctic meteorological stations"
         >
           <defs>
-            <radialGradient id="oceanGlow" cx="50%" cy="50%" r="55%">
-              <stop offset="0%" stopColor="rgba(2, 132, 199, 0.10)" />
-              <stop offset="100%" stopColor="transparent" />
-            </radialGradient>
             <filter id="pinShadow" x="-30%" y="-30%" width="160%" height="160%">
               <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" floodOpacity="0.35" />
             </filter>
           </defs>
 
-          {/* Ocean */}
+          {/* Solid Ocean Background */}
           <rect width={WIDTH} height={HEIGHT} className="map-ocean-canvas" />
-          <rect width={WIDTH} height={HEIGHT} fill="url(#oceanGlow)" />
 
           {/* Graticule (1° grid) */}
           <path d={graticulePath} className="map-graticule-line" fill="none" />
 
           {/* Watermark sea labels */}
-          <text x="72" y="42" className="sea-watermark-label">
+          <text x="40" y="50" className="sea-watermark-label">
             Drake Passage
           </text>
-          <text x={WIDTH - 190} y={HEIGHT - 14} className="sea-watermark-label">
+          <text x={WIDTH - 190} y={HEIGHT - 30} className="sea-watermark-label">
             Bransfield Strait
           </text>
 
-          {/* Real coastline geometry (Natural Earth 10m) */}
-          {islands.map((island, index) => (
-            <path key={`${island.name}-${index}`} d={island.path} className={islandClass(island.name)}>
-              <title>{island.name}</title>
-            </path>
-          ))}
+          {/* Real coastline geometry with Island Click Selection */}
+          {islands.map((island, index) => {
+            const isSelected =
+              (island.name === "Livingston Island" && selectedStation === "juan_carlos_i") ||
+              (island.name === "Deception Island" && selectedStation === "gabriel_de_castilla");
 
-          {/* Island captions for the two station hosts only */}
+            return (
+              <path
+                key={`${island.name}-${index}`}
+                d={island.path}
+                className={islandClass(island.name, isSelected)}
+                onClick={() => handleIslandClick(island.name)}
+                style={{ cursor: island.name.includes("Island") ? "pointer" : "default" }}
+              >
+                <title>{island.name} — Click to select station</title>
+              </path>
+            );
+          })}
+
+          {/* Island captions (positioned cleanly away from station pins) */}
           {islands
             .filter((island) => island.name === "Livingston Island")
             .map((island) => (
               <text
                 key={`caption-${island.name}`}
-                x={island.centroid[0] - 44}
-                y={island.centroid[1] - 12}
-                className="island-caption-text"
+                x={island.centroid[0] - 65}
+                y={island.centroid[1] - 25}
+                className="island-caption-text clickable-island-text"
+                onClick={() => handleIslandClick("Livingston Island")}
               >
                 Livingston Island
               </text>
@@ -176,9 +186,10 @@ export const PolarMap = React.memo(function PolarMap({
             .map((island) => (
               <text
                 key={`caption-${island.name}`}
-                x={island.centroid[0] - 40}
-                y={island.centroid[1] + 22}
-                className="island-caption-text"
+                x={island.centroid[0] - 50}
+                y={island.centroid[1] - 22}
+                className="island-caption-text clickable-island-text"
+                onClick={() => handleIslandClick("Deception Island")}
               >
                 Deception Island
               </text>
@@ -226,43 +237,37 @@ export const PolarMap = React.memo(function PolarMap({
                 aria-label={`${station.shortName} — ${station.name}, ${station.island}, ${formatDmsPair(station.latitude, station.longitude)}`}
               >
                 {isSelected ? (
-                  <>
-                    <circle r="15" className="radar-ping-ring" stroke={station.slug === "juan_carlos_i" ? "#0284c7" : "#f97316"} />
-                    <circle r="7" fill={station.slug === "juan_carlos_i" ? "rgba(2,132,199,0.22)" : "rgba(249,115,22,0.22)"} />
-                  </>
+                  <circle r="9" fill={station.slug === "juan_carlos_i" ? "rgba(2,132,199,0.25)" : "rgba(249,115,22,0.25)"} stroke={station.slug === "juan_carlos_i" ? "#0284c7" : "#f97316"} strokeWidth="1.5" />
                 ) : (
-                  <circle r="8" fill="transparent" stroke="rgba(148, 163, 184, 0.35)" strokeWidth="1" className="pin-halo-ring" />
+                  <circle r="7" fill="transparent" stroke="rgba(148, 163, 184, 0.4)" strokeWidth="1" className="pin-halo-ring" />
                 )}
 
                 <circle r="4.5" fill={station.slug === "juan_carlos_i" ? "#0284c7" : "#f97316"} filter="url(#pinShadow)" />
                 <circle r="1.8" fill="#ffffff" />
                 <title>{`${station.name} · ${formatDmsPair(station.latitude, station.longitude)}`}</title>
 
-                {/* Label block */}
-                <g transform="translate(10, 16)">
+                {/* Clean non-overlapping Label block: JCI above, GdC below */}
+                <g
+                  transform={
+                    station.slug === "juan_carlos_i"
+                      ? "translate(14, -20)"
+                      : "translate(14, 16)"
+                  }
+                >
                   <text
                     x="0"
                     y="0"
                     className={`pin-short-label font-tabular ${isSelected ? "active" : ""}`}
                   >
-                    {station.shortName}
+                    {station.name} <tspan className="pin-wmo-inline">· WMO {station.wmoId}</tspan>
                   </text>
-                  {isSelected ? (
-                    <>
-                      <text x="0" y="13" className="pin-dms-label font-tabular">
-                        {formatDmsPair(station.latitude, station.longitude)}
-                      </text>
-                      <text x="0" y="25" className="pin-meta-label font-tabular">
-                        WMO {station.wmoId} · {station.elevation} m
-                        {isSelected &&
-                        station.slug === "juan_carlos_i" &&
-                        liveTelemetry?.temperature !== undefined &&
-                        liveTelemetry.temperature !== null
-                          ? ` · ${liveTelemetry.temperature.toFixed(1)}°C`
-                          : " · operational"}
-                      </text>
-                    </>
-                  ) : null}
+                  <text
+                    x="0"
+                    y="15"
+                    className="pin-dms-label font-tabular pin-dms-large"
+                  >
+                    {formatDmsPair(station.latitude, station.longitude)}
+                  </text>
                 </g>
               </g>
             );

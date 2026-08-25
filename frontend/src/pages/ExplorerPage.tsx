@@ -95,16 +95,35 @@ export function ExplorerPage() {
     }
   }, [effectiveRows.length]);
 
+  // Smooth scroll-driven auto-collapse/uncollapse
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      if (effectiveRows.length > 0) {
+        if (currentY <= 15 && isCollapsed) {
+          // Reached the very top: smooth uncollapse
+          setIsCollapsed(false);
+        } else if (currentY > 80 && !isCollapsed) {
+          // Scrolled down: auto-collapse to save vertical viewport space
+          setIsCollapsed(true);
+        }
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [effectiveRows.length, isCollapsed]);
+
   return (
     <div className="scientific-portal-layout">
-      {/* 1. Global Application Header (Collapsible) */}
-      {!isCollapsed && (
+      {/* 1. Global Application Header (Smooth Collapsible Wrapper) */}
+      <div className={`app-header-collapsible-wrapper ${isCollapsed ? "is-collapsed" : ""}`}>
         <Header
           onOpenSettings={() => setIsSettingsOpen(true)}
           isSettingsOpen={isSettingsOpen}
           timezone={filters.tz}
         />
-      )}
+      </div>
 
       {/* Settings Slide-Over Drawer */}
       <SettingsDrawer

@@ -43,11 +43,11 @@ const GENERATED_PRESETS: PresetEntry[] = [
     }),
   },
   {
-    id: "archive-all-time",
-    label: "All-Time Archive (1988–2026)",
+    id: "last-30-days",
+    label: "Last 30 Days (Jan–Feb 2026)",
     getRange: () => ({
-      start: new Date(1988, 0, 1),
-      end: new Date(2026, 1, 24),
+      start: new Date(2026, 0, 15),
+      end: new Date(2026, 1, 15),
       startTime: "00:00",
       endTime: "23:59",
     }),
@@ -154,7 +154,6 @@ export function ModernDateRangePicker({
   disabled,
 }: ModernDateRangePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [slideDirection, setSlideDirection] = useState<"left" | "right" | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Parse external props
@@ -203,15 +202,11 @@ export function ModernDateRangePicker({
   }, [viewMonth]);
 
   const handlePrevMonth = () => {
-    setSlideDirection("right");
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
-    setTimeout(() => setSlideDirection(null), 200);
   };
 
   const handleNextMonth = () => {
-    setSlideDirection("left");
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
-    setTimeout(() => setSlideDirection(null), 200);
   };
 
   const handleChangeYear = (newYear: number) => {
@@ -290,8 +285,9 @@ export function ModernDateRangePicker({
       });
     }
 
-    // Next month filling days up to complete weeks (multiple of 7)
-    const remaining = (7 - (days.length % 7)) % 7;
+    // Next month filling days up to fixed 42 slots (6 rows * 7 columns) for constant vertical height
+    const totalSlots = 42;
+    const remaining = totalSlots - days.length;
     for (let i = 1; i <= remaining; i++) {
       days.push({
         date: new Date(year, month + 1, i),
@@ -364,17 +360,21 @@ export function ModernDateRangePicker({
         aria-label="Select Observation Date and Time Range"
       >
         <div className="trigger-icon-group">
-          <IconCalendar size={18} className="calendar-icon" />
-          <div className="trigger-text-group">
-            <span className="trigger-label">OBSERVATION WINDOW</span>
-            <span className="trigger-value font-tabular">
-              {formatDateDisplay(parsedStart.date, parsedStart.time)} — {formatDateDisplay(parsedEnd.date, parsedEnd.time)}
-            </span>
+          <IconCalendar size={15} className="calendar-icon" />
+          <div className="trigger-date-stack font-tabular">
+            <div className="trigger-date-row">
+              <span className="trigger-date-prefix">From</span>
+              <span className="trigger-date-val">{formatDateDisplay(parsedStart.date, parsedStart.time)}</span>
+            </div>
+            <div className="trigger-date-row">
+              <span className="trigger-date-prefix">To</span>
+              <span className="trigger-date-val">{formatDateDisplay(parsedEnd.date, parsedEnd.time)}</span>
+            </div>
           </div>
         </div>
 
         <div className="trigger-badge-group">
-          <span className="trigger-span-tag font-tabular">{totalDays} days selected</span>
+          <span className="trigger-span-tag font-tabular">{totalDays}d</span>
           <span className="trigger-chevron">{isOpen ? "▲" : "▼"}</span>
         </div>
       </div>
@@ -442,8 +442,8 @@ export function ModernDateRangePicker({
                 </button>
               </div>
 
-              {/* Responsive Dual-Month Calendar Grid with Slide Animation */}
-              <div className={`calendar-months-grid ${slideDirection ? `slide-${slideDirection}` : ""}`}>
+              {/* Responsive Dual-Month Calendar Grid */}
+              <div className="calendar-months-grid">
                 {renderCalendarMonth(viewMonth)}
                 {renderCalendarMonth(nextMonth)}
               </div>

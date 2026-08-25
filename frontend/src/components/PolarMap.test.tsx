@@ -75,8 +75,8 @@ describe("PolarMap & Coordinate Verification", () => {
     );
 
     expect(screen.getByTestId("polar-geographic-map")).toBeInTheDocument();
-    expect(screen.getByText(/Antarctic Meteorological Network Map/i)).toBeInTheDocument();
-    expect(screen.getByText(/Livingston & Deception Islands/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Livingston Island/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Deception Island/i).length).toBeGreaterThan(0);
 
     // Click Gabriel de Castilla station pin
     const gdcPin = screen.getByRole("button", { name: /Gabriel de Castilla/i });

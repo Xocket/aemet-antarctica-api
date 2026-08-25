@@ -451,6 +451,26 @@ geometry campaign-preset date range picker; dynamic precision and decimal
 separator switches; and an operations log panel. All TypeScript strict, all
 wired to the same versioned API.
 
+\textbf{Live deployment.} The service is publicly reachable at
+\texttt{https://aemet.dbostan.com}, running on an Oracle Cloud Always Free
+VM (Ampere ARM, Ubuntu 24.04, eu-madrid-1). Caddy terminates TLS with
+Let's Encrypt and proxies to the frontend nginx, which serves the SPA and
+forwards \texttt{/api} to the backend; the SQLite database lives on a
+persistent volume. The instance ships with one full day of real sample
+data for both stations (1 March 2026, 288 records), so a query over that
+day is an instant cache hit, and every other window is fetched from AEMET
+on demand and cached from then on. Admin endpoints are protected by a
+token, and the API key is never committed.
+
+Updates arrive by push. Every push to \texttt{main} runs the CI pipeline
+(tests, type checks, lint); a watcher on the server polls the repository
+every two minutes, pulls the new commits, rebuilds the backend and
+frontend containers and restarts them. The backend must pass its health
+check after each deploy, otherwise the server rolls back to the previous
+commit and rebuilds. A push reaches the live site in about four minutes.
+The deployment kit, including the update routine, the seed script and the
+backup commands, is documented in the README under Option~A.
+
 %----------------------------------------------------------------------
 \section{Testing strategy}
 

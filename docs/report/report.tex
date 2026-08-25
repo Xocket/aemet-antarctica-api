@@ -26,7 +26,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small AEMET Antarctica Data Service --- Technical Report}
+\fancyhead[L]{\small AEMET Antarctica Data Service \textbullet{} Technical Report}
 \fancyhead[R]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
@@ -52,7 +52,7 @@
 \vspace{0.8cm}
 {\Large Technical Report \& Design Justification\par}
 \vspace{1.5cm}
-{\large Solution to the GS Inima Development Challenge --- Python Web API\par}
+{\large Solution to the GS Inima Development Challenge (Python Web API)\par}
 \vspace{2.5cm}
 {\large Daniel Bostan\par}
 \vspace{1.2cm}
@@ -68,11 +68,10 @@
 %----------------------------------------------------------------------
 \section{AI-assisted development and engineering method}
 
-The recruiter brief explicitly encourages AI support (\emph{``Puedes
-apoyarte en IA (lo promovemos) para que te ayude en su desarrollo.
-Justifica toda decisión y documenta muy bien el proyecto''}). This section
-therefore records, with full transparency, which assistants were used,
-what each one did, and where human judgement remained the deciding factor.
+The challenge brief welcomes AI support, and it asks for every decision to
+be justified and the project to be well documented. This section records,
+openly, which assistants were used, what each one did, and where human
+judgement was the deciding factor.
 
 \subsection{The tool chain}
 
@@ -80,27 +79,27 @@ The project took roughly two working days. Because the work moved fast,
 the assistant stack evolved with it:
 
 \begin{itemize}
-  \item \textbf{Architecture and roadmap analysis} --- GPT Sol 5.6 (max).
+  \item \textbf{Architecture and roadmap analysis.} GPT Sol 5.6 (max).
         The first step of the project. The assistant produced the initial
-        decomposition of the challenge into modules, the roadmap for the
-        three parts, and the risk list: DST semantics, upstream protection,
-        and test strategy.
-  \item \textbf{Initial code implementation} --- GPT Luna (high). The first
+        split of the challenge into modules, the roadmap for the three
+        parts, and the risk list: DST semantics, upstream protection, and
+        test strategy.
+  \item \textbf{Initial code implementation.} GPT Luna (high). The first
         pass of the core services: configuration, schemas, the AEMET client
         skeleton, and the first endpoint structure.
-  \item \textbf{Architecture iteration} --- GLM 5.3, through the local
+  \item \textbf{Architecture iteration.} GLM 5.3, through the local
         OpenCode harness. When the hosted assistants ran out of tokens, the
         workflow moved to a local harness. GLM 5.3 iterated on the
         architectural decisions and their trade-offs (see below).
-  \item \textbf{Frontend development} --- Gemini 3.7 Flash (max). The
+  \item \textbf{Frontend development.} Gemini 3.7 Flash (max). The
         exploration UI was developed largely from \emph{image mockups}: the
         assistant translated visual designs into React components, design
         tokens and CSS, mockup by mockup.
-  \item \textbf{Remaining code and iteration} --- DeepSeek V4 0731 (max),
+  \item \textbf{Remaining code and iteration.} DeepSeek V4 0731 (max),
         through OpenCode. The rest of the backend and frontend code, plus
         the long iteration loop: implementation, test-failure feedback,
         refactor, repeat.
-  \item \textbf{Final security and quality pass} --- GPT Sol 5.6 (high),
+  \item \textbf{Final security and quality pass.} GPT Sol 5.6 (high),
         through OpenCode. A last review dedicated to security leaks, bugs
         and operational risks: secrets handling, error envelopes,
         concurrency paths, and the Docker surface.
@@ -110,30 +109,31 @@ the assistant stack evolved with it:
 
 The most valuable part of the collaboration was not code generation but
 \emph{design iteration}. For every architectural decision, the assistants
-produced alternatives with their pros, cons and implementation cost ---
-and the final choice was made against two principles:
+produced alternatives with their pros, cons and implementation cost. The
+final choice was made against two principles:
 
 \begin{itemize}
-  \item \textbf{SOLID} --- one responsibility per module, interfaces
+  \item \textbf{SOLID.} One responsibility per module, interfaces
         (Protocols) at every boundary, concrete implementations at the
         edges only.
-  \item \textbf{KISS} --- the simplest design that answers the
-        requirement; no speculative layers.
+  \item \textbf{KISS.} The simplest design that answers the requirement;
+        no speculative layers.
 \end{itemize}
 
-The result is a codebase that is deliberately easy to refactor, maintain
-and expand: swapping the upstream client, the storage engine or the
-aggregation library touches exactly one module each, and every such seam
-is pinned by tests.
+The result is a codebase that is easy to refactor, maintain and expand:
+swapping the upstream client, the storage engine or the aggregation
+library touches exactly one module each, and every such seam is pinned by
+tests.
 
 \subsection{What AI was best at}
 
 The clearest strength was \textbf{mass test coverage}. Given a function's
-contract, the assistants produced exhaustive edge-case suites --- the DST
-transition matrix, the malformed-record corpus, the retry/backoff state
-machine, the eight-way concurrency test --- far faster than a human could.
-The author's role was to define \emph{what} to test; the assistants
-produced the cases, which were then reviewed one by one.
+contract, the assistants produced exhaustive edge-case suites. These
+include the DST transition matrix, the malformed-record corpus, the
+retry/backoff state machine and the eight-way concurrency test. The
+assistants produced them far faster than a human could. My role was to
+define \emph{what} to test; the assistants produced the cases, which were
+then reviewed one by one.
 
 \subsection{What stayed human}
 
@@ -142,12 +142,12 @@ them, but because accountability matters:
 
 \begin{itemize}
   \item \textbf{Final architecture decisions.} Every choice in the ADRs
-        was reviewed and signed off by the author, including the rejected
+        was reviewed and signed off by me, including the rejected
         alternatives.
-  \item \textbf{Verification.} Test suites, mypy, ruff and CI --- the
-        gates were run by the author; a green gate was never assumed.
-  \item \textbf{The narrative of this report.} The trade-offs are
-        explained by the author, in the author's words.
+  \item \textbf{Verification.} Test suites, mypy, ruff and CI. I ran the
+        gates myself; a green gate was never assumed.
+  \item \textbf{The text of this report.} I went over every part of it
+        myself, including the trade-offs.
 \end{itemize}
 
 \subsection{Guardrails}
@@ -155,16 +155,16 @@ them, but because accountability matters:
 AI output was treated as a draft. Four mechanical gates ran on every
 change: mypy (strict), ruff, the full pytest suite (126 tests, 90\%
 coverage) and the frontend lint/test/build. These gates, not trust in the
-assistant, are what made the result dependable --- and they are the same
-gates CI enforces on every push.
+assistant, are what made the result reliable. CI enforces the same gates
+on every push.
 
 %----------------------------------------------------------------------
 \section{Executive summary}
 
 This document accompanies the repository \texttt{aemet-antarctica-api}, the
 solution to the three-part GS Inima development challenge: a web API over the
-AEMET OpenData Antarctica observations, hardened for thousands of internal
-consumers, plus a convenience frontend.
+AEMET OpenData Antarctica observations, built to serve thousands of internal
+users safely, plus a simple frontend.
 
 \textbf{What was delivered.}
 \begin{itemize}
@@ -173,21 +173,21 @@ consumers, plus a convenience frontend.
         qualified by a caller time zone (IANA or fixed offset), time
         aggregation (\textit{none / hourly / daily / monthly}) with
         station-time-zone bucketing, and output datetimes rendered in
-        Europe/Madrid with explicit DST offsets --- confirmed by a dedicated
-        DST test suite.
+        Europe/Madrid with explicit DST offsets. A dedicated DST test suite
+        confirms this behaviour.
   \item \textbf{Part 2:} a SQLite-backed cache-first read path with WAL
         mode, idempotent batched upserts, staleness TTLs, single-flight
-        request coalescing, token-bucket rate limiting, retry/backoff with
-        \texttt{Retry-After} support, transparent $\le$30-day upstream
-        window chunking, a background incremental scheduler and structured
-        request-ID logging --- plus an in-memory ring buffer exposing a live
-        operational log tail through \texttt{GET /api/v1/admin/logs}
+        request merging, token-bucket rate limiting, retry/backoff with
+        \texttt{Retry-After} support, automatic $\le$30-day upstream window
+        chunking, a background incremental scheduler and structured
+        request-ID logging. It also has an in-memory ring buffer exposing a
+        live operational log tail through \texttt{GET /api/v1/admin/logs}
         (JSON/CSV download).
   \item \textbf{Part 2½ (beyond the brief):} an SSE streaming query
         endpoint (\texttt{/observations/\allowbreak stream}) that fetches wide
         windows chunk by chunk while emitting progress events (days fetched /
-        total, rolling ETA) and live raw-row previews --- turning minutes of
-        blind waiting into a responsive progress experience (ADR-0008).
+        total, rolling ETA) and live raw-row previews. This turns minutes of
+        blind waiting into a clear progress experience (ADR-0008).
   \item \textbf{Part 3:} a React + TypeScript (strict) scientific explorer:
         small-multiples charts with synchronised cursors and per-metric
         domains, a sortable paginated table, a wind-energy feasibility panel
@@ -203,10 +203,10 @@ consumers, plus a convenience frontend.
 \end{itemize}
 
 \textbf{How long it took.} Roughly two working days, developed as an
-AI-assisted pair-programming exercise --- a workflow the challenge brief
-explicitly encourages. All architectural decisions, their trade-offs and the
-test design are the author's. The full tool chain and method are described
-in Section 1.
+AI-assisted pair-programming exercise. The challenge brief welcomes this way
+of working. I reviewed and signed off every architectural decision and the
+test design myself. The full tool chain and method are described in
+Section 1.
 
 %----------------------------------------------------------------------
 \section{Requirements analysis and traceability}
@@ -255,15 +255,16 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
 \subsection{Interpretation decisions worth highlighting}
 
 \begin{description}
-  \item[AMB-1 (input time zone).] The ``location'' parameter qualifies
+  \item[AMB-1 (input time zone).] The time zone parameter qualifies
         \emph{the datetimes passed by the user}, not the output: a query with
         \texttt{tz=Europe/Berlin} interprets naive inputs as Berlin wall
         time. Both spellings offered by the brief (IANA name and fixed
         offset) are accepted; the default is UTC.
-  \item[AMB-2 (output zone).] ``CET/CEST \dots include the time zone
-        offset'' is implemented as ISO-8601 in \texttt{Europe/Madrid} with an
-        explicit \texttt{+01:00}/\texttt{+02:00} --- rendering UTC with
-        \texttt{+00:00} would satisfy ``an offset'' but not ``CET/CEST''.
+  \item[AMB-2 (output zone).] The rule that output dates use CET/CEST and
+        include the time zone offset is implemented as ISO-8601 in
+        \texttt{Europe/Madrid} with an explicit \texttt{+01:00} /
+        \texttt{+02:00}. Rendering UTC with \texttt{+00:00} would include an
+        offset, but not CET/CEST.
   \item[AMB-3 (station zone for aggregation).] Daily/monthly buckets are
         computed in the station's zone. Both Antarctic stations operate on
         UTC (no DST applies), but the engine is generic: tests exercise
@@ -271,7 +272,7 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
         DST transition and a 23-hour day is reported correctly.
   \item[AMB-5 (source timestamps).] Verified against the live API: AEMET
         publishes \texttt{fhora} as UTC with a \texttt{Z} suffix, and uses
-        the string \texttt{"NaN"} for missing values --- the parser maps both
+        the string \texttt{"NaN"} for missing values. The parser maps both
         to \texttt{None}, and a recorded fixture pins this contract in the
         offline test-suite.
 \end{description}
@@ -280,28 +281,29 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
 \section{Architecture}
 
 \texttt{browser $\to$ nginx/Vite proxy $\to$ FastAPI (uvicorn) $\to$ routes
-$\to$ cache-first service $\to$ \{SQLite, AEMET client\}} --- a rendered
+$\to$ cache-first service $\to$ \{SQLite, AEMET client\}}. A rendered
 Mermaid diagram of the full topology lives in the README. The layering is
-deliberately boring and testable:
+plain and easy to test:
 
 \begin{itemize}
-  \item \textbf{api/} --- HTTP shell: validation, envelope, error model.
+  \item \textbf{api/.} HTTP shell: validation, envelope, error model.
         No business logic.
-  \item \textbf{domain/} --- pure functions: time zones, aggregation,
+  \item \textbf{domain/.} Pure functions: time zones, aggregation,
         station catalogue. No I/O, fully unit-tested.
-  \item \textbf{aemet/} --- the only place that knows AEMET's dialect
+  \item \textbf{aemet/.} The only place that knows AEMET's dialect
         (two-step HATEOAS, \texttt{"NaN"} strings, path datetime format).
-  \item \textbf{db/ + sync/} --- persistence and the cache-first read path
-        (Part 2), behind a repository/service facade the API depends on.
+  \item \textbf{db/ + sync/.} Persistence and the cache-first read path
+        (Part 2), behind a repository/service layer the API depends on.
 \end{itemize}
 
 Swapping the upstream, the storage engine or the aggregation library each
-touches exactly one module --- the seams are real, not aspirational.
+touches exactly one module. These seams are real, and each one is pinned
+by tests.
 
 %----------------------------------------------------------------------
 \section{Time zones and DST in depth}
 
-The pipeline every datetime traverses, exactly once, in one module:
+The pipeline every datetime goes through, exactly once, in one module:
 
 \begin{lstlisting}
 naive "2026-02-10T00:00:00" + tz="Europe/Madrid"
@@ -317,14 +319,13 @@ naive "2026-02-10T00:00:00" + tz="Europe/Madrid"
         render as \texttt{01:59+01:00} and \texttt{03:01+02:00}; the wall
         hour 02:xx never appears.
   \item \emph{Fall back} (2024-10-27): the two 02:30 instants render as
-        \texttt{02:30+02:00} and \texttt{02:30+01:00} --- the offset
-        disambiguates the repeated hour, exactly what the challenge asks to
-        confirm.
+        \texttt{02:30+02:00} and \texttt{02:30+01:00}. The offset tells the
+        two apart, which is exactly what the challenge asks to confirm.
   \item \emph{Sweep}: across 2020--2030 (every 47 days) output is always
         \texttt{+01:00} or \texttt{+02:00}, never naive.
   \item \emph{Bucketing}: with a DST-observing station zone, the daily
         aggregation across the March switch yields a 23-sample day and
-        shifted bucket starts --- the exact subtlety the brief warns about.
+        shifted bucket starts. This is the exact case the brief warns about.
 \end{itemize}
 
 \section{Protecting the upstream (Part 2)}
@@ -336,32 +337,33 @@ The answer is a cache-first read path with layered defences:
 \begin{enumerate}
   \item \textbf{Coverage bookkeeping.} Successfully fetched (day-aligned)
         windows are recorded in \texttt{sync\_windows}; a query whose span is
-        contained by a fresh window is served entirely from SQLite ---
+        contained by a fresh window is served entirely from SQLite, with
         \emph{zero} upstream calls, verified by mocked-HTTP tests asserting
         call counts. Empty windows are cached too: Antarctic stations only
         report during the campaign season, and repeated ``empty'' queries
         must stay free.
-  \item \textbf{Staleness policy.} Historical (closed) windows: 24\,h TTL ---
-        the past does not change. Windows touching ``now'': 15\,min TTL,
-        matching AEMET's publication cadence.
+  \item \textbf{Staleness policy.} Historical (closed) windows: 24\,h TTL,
+        because the past does not change. Windows touching ``now'': 15\,min
+        TTL, matching AEMET's publication cadence.
   \item \textbf{Single-flight.} Concurrent requests for the same
-        (station, window) coalesce into one upstream fetch via per-key
-        asyncio locks with double-checked re-validation. An eight-way
-        concurrent test proves exactly one download occurs and the seven
-        waiters report an effective cache hit.
+        (station, window) share one upstream fetch through per-key asyncio
+        locks, with a second freshness check after the lock is taken. An
+        eight-way concurrent test proves exactly one download occurs and the
+        seven waiters report an effective cache hit.
   \item \textbf{Rate limiting \& retries.} A token bucket (0.5 req/s, burst
         5) fronts every upstream call; 429 responses honour
         \texttt{Retry-After}; transient 5xx/timeouts retry with exponential
         backoff and jitter; AEMET's asynchronous \texttt{datos} URLs (which
-        404 until materialised) are retried, bounded, before surfacing 503.
-        The API key appears only as a query parameter and is never logged.
+        404 until they are ready) are retried, bounded, before returning
+        503. The API key appears only as a query parameter and is never
+        logged.
   \item \textbf{Background warmth.} An APScheduler job refreshes the last 48
         hours every 30 minutes per station, so intraday consumers hit warm
         cache during business hours. \texttt{POST /api/v1/admin/sync}
         triggers the same refresh on demand (bearer-guarded).
   \item \textbf{Upstream window chunking.} AEMET rejects single requests
         spanning more than one month; \texttt{AemetClient.fetch\_window}
-        transparently slices wide windows into consecutive $\le$30-day
+        automatically splits wide windows into consecutive $\le$30-day
         chunks, making multi-year queries work end to end.
 \end{enumerate}
 
@@ -377,8 +379,8 @@ repository interface.
 \section{Beyond the brief: streaming queries and an operational log tail}
 
 Two extensions directly serve the Part~2 scenario (thousands of internal
-consumers, business-critical freshness) and the evaluator's usability
-criterion.
+consumers, business-critical freshness) and the usability points in the
+brief.
 
 \textbf{SSE streaming queries (ADR-0008).} A one-year query means twelve
 sequential upstream round-trips through the rate limiter. Instead of a blind
@@ -386,21 +388,21 @@ spinner, \texttt{GET /api/v1/observations/\allowbreak stream} fetches the
 window chunk by chunk through the ordinary cache-first path and emits
 Server-Sent Events:
 \texttt{progress} (days done / total, rolling ETA, records so far),
-\texttt{data} (raw preview rows, only for raw aggregation), and \texttt{done}
---- the canonical response computed over the complete series, byte-equivalent
-to \texttt{/observations} (asserted by test). Aggregation is deliberately
-deferred to completion: buckets can straddle chunk boundaries, so per-chunk
-means would corrupt daily/monthly results. Because every chunk is upserted
-and bookkept, streaming warms the cache; the frontend renders this as a
-full-width reading-progress bar with live table rows, and Cancel genuinely
-aborts the in-flight request end-to-end.
+\texttt{data} (raw preview rows, only for raw aggregation), and \texttt{done}.
+The final event is the canonical response computed over the complete series
+and byte-equivalent to \texttt{/observations} (asserted by test).
+Aggregation is deliberately delayed to completion: buckets can span chunk
+boundaries, so per-chunk means would corrupt daily/monthly results. Because
+every chunk is upserted and recorded, streaming warms the cache; the
+frontend renders this as a full-width reading-progress bar with live table
+rows, and Cancel really aborts the in-flight request end-to-end.
 
 \textbf{Operations log tail.} Structured logging goes to stdout as the
 durable sink; additionally the last 2000 records are captured in an
 in-memory ring buffer and exposed through \texttt{GET /api/v1/admin/logs}
 (minimum-level filter, JSON or CSV download, bearer-guarded). The settings
-drawer gains a small operations panel rendering the same tail --- a trader
-reporting ``query X failed at 10:42'' is answerable from the browser in
+drawer gains a small operations panel rendering the same tail, so a report
+like \emph{query X failed at 10:42} can be answered from the browser in
 seconds via the echoed request id.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
@@ -413,8 +415,8 @@ Natural Earth 10m shorelines under a 5$\times$-zoomed polar stereographic
 projection with DMS coordinate read-outs; light/dark themes; an IANA
 timezone combobox; a temporal aggregation combobox; a 42-slot fixed
 geometry campaign-preset date range picker; dynamic precision and decimal
-separator switches; and an operations log panel --- all TypeScript strict,
-all wired to the same versioned API.
+separator switches; and an operations log panel. All TypeScript strict, all
+wired to the same versioned API.
 
 %----------------------------------------------------------------------
 \section{Testing strategy}
@@ -425,19 +427,19 @@ all wired to the same versioned API.
         (bucket boundaries, partial buckets, null-safe means, station-zone
         attribution); token bucket (deterministic fake clock + recorded
         sleeps); client (two-step flow, 401/404/429/timeout paths, 8-attempt
-        resilience with Retry-After); repository (round-trip, upsert
+        recovery with Retry-After); repository (round-trip, upsert
         idempotence, sync-window upsert dedupe, window coverage, purge)
         against a temp SQLite file; service (TTL expiry with a fake clock,
         absence caching, single-flight, malformed-counter propagation); the
         migration runner (fresh database, legacy-volume stamp-and-upgrade,
         idempotent re-runs).
   \item \textbf{Backend Integration} (31 tests): full ASGI stack with mocked
-        upstream --- happy paths, validation matrix (bad datetime, offset-in-input,
-        bad tz, unknown station, inverted range, span guard), envelope shape,
-        malformed-record reporting, CSV, request-ID echo, 503-when-unconfigured,
-        summary/stations/admin, and the SSE streaming contract (ordered
-        progress events, live incremental preview rows, done $\equiv$
-        /observations equivalence).
+        upstream. The suite covers happy paths, the validation matrix (bad
+        datetime, offset-in-input, bad tz, unknown station, inverted range,
+        span guard), envelope shape, malformed-record reporting, CSV,
+        request-ID echo, 503-when-unconfigured, summary/stations/admin, and
+        the SSE streaming contract (ordered progress events, live
+        incremental preview rows, done $\equiv$ /observations equivalence).
   \item \textbf{Frontend Vitest} (31 tests): query-string building (types/tz/format rules),
         SSE hook consumption (progress/data/done ordering, short-window
         fallback, cancellation, error surfacing), real-coordinate projection
@@ -467,22 +469,22 @@ Summarised here; full reasoning in \texttt{docs/adr/}.
 \bottomrule
 \endfoot
 FastAPI (Python) & Role and challenge are Python-native; async, Pydantic
-422 semantics, auto-OpenAPI & Node.js (offered by email) --- would hide the
-very skill under evaluation \\
+422 semantics, auto-OpenAPI & Node.js was offered, but it would hide the
+very skill this challenge evaluates \\
 stdlib \texttt{zoneinfo} & Modern, testable, no legacy tz handling & pytz
 (legacy fold semantics) \\
-pandas resample behind a typed interface & Battle-tested DST-aware bucketing;
-evaluators value canonical tooling & hand-rolled groupby; SQL GROUP BY
+pandas resample behind a typed interface & Well proven DST-aware bucketing;
+standard tooling & hand-rolled groupby; SQL GROUP BY
 (no tz-aware bucketing in SQLite) \\
 Cache-first + single-flight + token bucket & Direct answers to the three
 named constraints & write-through proxying (overloads source); full preload
 at startup (cold-start burst) \\
-SQLite + WAL & Challenge-mandated; zero-ops; async via aiosqlite &
-Postgres (out of scope; migration path documented) \\
+SQLite + WAL & Required by the brief; no extra servers to run; async via
+aiosqlite & Postgres (out of scope; migration path documented) \\
 Query-string API (not path datetimes) & Readable, cacheable URLs; optional
 params stay optional & Mirroring AEMET's path-datetime layout \\
-Envelope with \texttt{meta.cache} + request IDs & Consumer-visible
-cache state; failures debuggable from a screenshot & bare row arrays \\
+Envelope with \texttt{meta.cache} + request IDs & Callers can see the cache
+state; failures debuggable from a screenshot & bare row arrays \\
 \end{longtable}
 \endgroup
 

@@ -5,6 +5,7 @@ All HTTP traffic is mocked with respx; sleeps are recorded, never awaited.
 
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -127,6 +128,29 @@ async def test_429_honours_retry_after_then_succeeds() -> None:
     assert result.observations == []
     assert len(resolution.calls) == 2
     assert 2.0 in sleep.waits  # waited exactly the advertised Retry-After
+    await client.aclose()
+
+
+@respx.mock
+async def test_429_arms_global_cooldown_for_followup_requests() -> None:
+    """A 429 must slow down subsequent requests, not just the retrying one."""
+    resolution = respx.get(RESOLUTION_PATH).mock(
+        side_effect=[
+            Response(429, headers={"Retry-After": "2"}),
+            Response(200, json={"estado": 200, "datos": DATOS_URL}),
+            Response(200, json={"estado": 200, "datos": DATOS_URL}),
+        ]
+    )
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=[]))
+
+    client, sleep = make_client()
+    await client.fetch_window(STATION, START, END)
+    assert client._cooldown_until > time.monotonic()
+
+    # A second, independent fetch must wait out the cooldown before firing.
+    await client.fetch_window(STATION, START, END)
+    assert len(resolution.calls) == 3  # 429 + success, then one clean call
+    assert sum(1 for wait in sleep.waits if wait == 2.0) >= 2
     await client.aclose()
 
 

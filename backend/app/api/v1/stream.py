@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -47,6 +48,8 @@ from app.service.observations import ObservationsRequest
 from app.sync.service import ObservationsService, align_to_days
 
 router = APIRouter(tags=["observations"])
+
+logger = logging.getLogger(__name__)
 
 _CHUNK_DAYS = 30  # mirrors AemetClient's upstream limit
 _TYPES_DEFAULT: list[Metric] = []
@@ -105,6 +108,14 @@ async def _event_generator(
     aligned_start, aligned_end = align_to_days(request.start_utc, request.end_utc)
     total_days = max(1, (aligned_end - aligned_start).days)
     spans = _chunks(aligned_start, aligned_end)
+    logger.info(
+        "stream.start station=%s window=[%s..%s] days=%d chunks=%d",
+        request.station.slug,
+        aligned_start,
+        aligned_end,
+        total_days,
+        len(spans),
+    )
 
     started = time.monotonic()
     days_done = 0
@@ -126,6 +137,13 @@ async def _event_generator(
             days_done += max(1, (chunk_end - chunk_start).days)
             records_so_far += len(chunk_result.rows)
             malformed_total += chunk_result.malformed
+            logger.info(
+                "stream.chunk station=%s day=%s records=%d cache_hit=%s",
+                request.station.slug,
+                chunk_start.date(),
+                len(chunk_result.rows),
+                chunk_result.cache.hit,
+            )
 
             elapsed_ms = int((time.monotonic() - started) * 1000)
             eta_seconds: float | None = None
@@ -186,6 +204,13 @@ async def _event_generator(
             malformed=final.malformed,
         )
         yield _sse("done", json.loads(response.model_dump_json(exclude_none=True)))
+        logger.info(
+            "stream.done station=%s records=%d malformed=%d elapsed_ms=%.0f",
+            request.station.slug,
+            total,
+            malformed_total,
+            (time.monotonic() - started) * 1000,
+        )
     except Exception as exc:
         yield _sse(
             "error",

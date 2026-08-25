@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -114,6 +115,15 @@ class AemetClient:
         self._http = http
         self._limiter = limiter
         self._sleep = sleep
+        # Global cool-down after any HTTP 429: retries and later chunks must
+        # not pile back onto the same upstream limit before it lifts.
+        self._cooldown_until = 0.0
+
+    async def _wait_cooldown(self) -> None:
+        """Wait out a 429 cool-down, if one is active."""
+        remaining = self._cooldown_until - time.monotonic()
+        if remaining > 0:
+            await self._sleep(remaining)
 
     @classmethod
     def build(cls, settings: Settings) -> AemetClient:
@@ -239,6 +249,7 @@ class AemetClient:
     ) -> Any:
         assert self._http is not None, "client built without HTTP session"
         params = {"api_key": self._key} if url.startswith("/") else None
+        await self._wait_cooldown()
         if self._limiter is not None:
             await self._limiter.acquire()
         try:
@@ -256,6 +267,7 @@ class AemetClient:
             raise AemetRetryableError("datos URL not yet materialised (HTTP 404)")
         if response.status_code == 429:
             retry_after = _parse_retry_after(response) or 2.5
+            self._cooldown_until = max(self._cooldown_until, time.monotonic() + retry_after)
             raise AemetRetryableError("upstream HTTP 429", retry_after=retry_after)
         if response.status_code >= 500:
             raise AemetRetryableError(

@@ -161,6 +161,47 @@ async def test_admin_logs_csv_download(client: AsyncClient[None, None]) -> None:
     assert lines[0] == "timestamp,level,logger,message,request_id"
 
 
+async def test_request_lifecycle_is_logged(client: AsyncClient[None, None]) -> None:
+    """Every HTTP request lands in the log tail, correlated by request id."""
+    from app.core.logging import get_log_buffer
+
+    response = await client.get("/api/v1/stations")
+    assert response.status_code == 200
+    request_id = response.headers.get("x-request-id")
+    assert request_id
+
+    buffer = get_log_buffer()
+    assert buffer is not None
+    records = [r for r in buffer.snapshot() if r.message.startswith("http.request")]
+    assert any(
+        f"request_id={request_id}" in r.message and "status=200" in r.message for r in records
+    )
+
+
+@respx.mock
+async def test_stream_logs_lifecycle(client: AsyncClient[None, None]) -> None:
+    """The streaming path reports start/chunk/done records to the tail."""
+    from app.core.logging import get_log_buffer
+
+    respx.get(url__startswith=f"{BASE}/antartida/datos/").mock(
+        return_value=Response(200, json={"estado": 200, "datos": DATOS_URL})
+    )
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+
+    response = await client.get(
+        "/api/v1/observations/stream"
+        "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-06T00:00:00"
+    )
+    assert response.status_code == 200
+
+    buffer = get_log_buffer()
+    assert buffer is not None
+    messages = [r.message for r in buffer.snapshot()]
+    assert any(m.startswith("stream.start station=juan_carlos_i") for m in messages)
+    assert any(m.startswith("stream.chunk station=juan_carlos_i") for m in messages)
+    assert any(m.startswith("stream.done station=juan_carlos_i") for m in messages)
+
+
 @respx.mock
 async def test_admin_stats_reports_cache_after_seed(client: AsyncClient[None, None]) -> None:
     respx.get(

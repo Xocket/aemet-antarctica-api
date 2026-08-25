@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     cache_ttl_recent_minutes: int = Field(default=15, alias="CACHE_TTL_RECENT_MINUTES")
 
     # --- Upstream protection ------------------------------------------------
-    rate_limit_capacity: int = Field(default=5, alias="RATE_LIMIT_CAPACITY")
+    # Burst capacity kept small: AEMET rate-limits bursts (HTTP 429) far below
+    # a 5-request spike, so the bucket intentionally serialises short bursts.
+    rate_limit_capacity: int = Field(default=2, alias="RATE_LIMIT_CAPACITY")
     rate_limit_rate_per_second: float = Field(default=0.5, alias="RATE_LIMIT_RATE_PER_SECOND")
 
     # --- Background sync ----------------------------------------------------

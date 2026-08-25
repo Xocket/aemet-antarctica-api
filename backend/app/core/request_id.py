@@ -8,10 +8,13 @@ error envelope — so a trader complaint maps to exact log lines.
 from __future__ import annotations
 
 import logging
+import time
 from contextvars import ContextVar
 from uuid import uuid4
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+logger = logging.getLogger(__name__)
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
@@ -43,14 +46,28 @@ class RequestIdMiddleware:
         request_id = supplied[:64] if supplied else uuid4().hex[:12]
         token = request_id_var.set(request_id)
 
+        status_holder: dict[str, int] = {"status": 0}
+
         async def send_with_id(message: Message) -> None:
             if message["type"] == "http.response.start":
+                status_holder["status"] = message.get("status", 0)
                 headers = list(message.get("headers", []))
                 headers.append((b"x-request-id", request_id.encode("latin-1")))
                 message["headers"] = headers
             await send(message)
 
+        started = time.perf_counter()
         try:
             await self.app(scope, receive, send_with_id)
         finally:
             request_id_var.reset(token)
+            query = scope.get("query_string", b"").decode("latin-1")[:200]
+            logger.info(
+                "http.request method=%s path=%s query=%s status=%d duration_ms=%.0f request_id=%s",
+                scope.get("method", "?"),
+                scope.get("path", "?"),
+                query,
+                status_holder["status"],
+                (time.perf_counter() - started) * 1000,
+                request_id,
+            )

@@ -258,6 +258,14 @@ class ObservationsService:
         rows = _render(observations, None, request.types)
         return ServiceResult(rows=rows, malformed=malformed, cache=cache_info, body=body)
 
+    async def cache_stats(self) -> list[dict[str, object]]:
+        """Per-station cache summary for the operations panel."""
+        return await self._repository.cache_stats()
+
+    async def clear_cache(self, station_id: str | None = None) -> dict[str, int]:
+        """Delete stored measurements and sync bookkeeping (optionally one station)."""
+        return await self._repository.clear_cache(station_id)
+
     async def station_status(self, station: Station) -> dict[str, object]:
         """Last-sync bookkeeping for the stations catalogue (FR-21)."""
         last = await self._repository.last_sync(station)

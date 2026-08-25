@@ -159,3 +159,91 @@ async def test_admin_logs_csv_download(client: AsyncClient[None, None]) -> None:
     assert response.headers["content-type"].startswith("text/csv")
     lines = response.text.strip().splitlines()
     assert lines[0] == "timestamp,level,logger,message,request_id"
+
+
+@respx.mock
+async def test_admin_stats_reports_cache_after_seed(client: AsyncClient[None, None]) -> None:
+    respx.get(
+        f"{BASE}/antartida/datos/fechaini/2024-01-05T00:00:00UTC"
+        f"/fechafin/2024-01-06T00:00:00UTC/estacion/89064"
+    ).mock(return_value=Response(200, json={"estado": 200, "datos": DATOS_URL}))
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+    await client.get(
+        "/api/v1/observations/summary"
+        "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-05T01:00:00"
+    )
+
+    response = await client.get("/api/v1/admin/stats")
+    assert response.status_code == 200
+    stations = response.json()["stations"]
+    assert len(stations) == 1
+    jci = stations[0]
+    assert jci["slug"] == "juan_carlos_i"
+    assert jci["days"] == 1
+    assert jci["records"] == 2
+    assert jci["windows"] == 1
+
+
+@respx.mock
+async def test_admin_cache_clear_empties_and_allows_refetch(
+    client: AsyncClient[None, None], app: FastAPI
+) -> None:
+    respx.get(
+        f"{BASE}/antartida/datos/fechaini/2024-01-05T00:00:00UTC"
+        f"/fechafin/2024-01-06T00:00:00UTC/estacion/89064"
+    ).mock(return_value=Response(200, json={"estado": 200, "datos": DATOS_URL}))
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+    await client.get(
+        "/api/v1/observations/summary"
+        "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-05T01:00:00"
+    )
+
+    response = await client.post("/api/v1/admin/cache/clear")
+    assert response.status_code == 200
+    removed = response.json()
+    assert removed["measurements"] == 2
+    assert removed["sync_windows"] == 1
+
+    assert (await client.get("/api/v1/admin/stats")).json()["stations"] == []
+
+    # A new query refetches from upstream and repopulates the cache.
+    respx.get(
+        f"{BASE}/antartida/datos/fechaini/2024-01-05T00:00:00UTC"
+        f"/fechafin/2024-01-06T00:00:00UTC/estacion/89064"
+    ).mock(return_value=Response(200, json={"estado": 200, "datos": DATOS_URL}))
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=RECORDS))
+    summary = await client.get(
+        "/api/v1/observations/summary"
+        "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-05T01:00:00"
+    )
+    assert summary.status_code == 200
+    assert summary.json()["summary"]["rows"] == 2
+
+
+@respx.mock
+async def test_admin_cache_clear_per_station_and_token(
+    client: AsyncClient[None, None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(
+        settings.admin_sync_token, "get_secret_value", lambda: "sekrit", raising=False
+    )
+    unauthorized = await client.post("/api/v1/admin/cache/clear", json={"station": "89064"})
+    assert unauthorized.status_code == 401
+
+    unknown = await client.post(
+        "/api/v1/admin/cache/clear",
+        json={"station": "mars_base"},
+        headers={"Authorization": "Bearer sekrit"},
+    )
+    assert unknown.status_code == 422
+
+    response = await client.post(
+        "/api/v1/admin/cache/clear",
+        json={"station": "89064"},
+        headers={"Authorization": "Bearer sekrit"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"measurements": 0, "sync_windows": 0}

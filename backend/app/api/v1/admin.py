@@ -16,17 +16,28 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Response
+from pydantic import BaseModel
 
 from app.api.deps import get_observations_service
 from app.core.config import get_settings
 from app.core.logbuffer import RingBufferHandler
 from app.core.logging import get_log_buffer
+from app.domain.stations import STATIONS, resolve_station
 from app.sync.service import ObservationsService
 
 router = APIRouter(prefix="/admin", tags=["ops"])
+
+logger = logging.getLogger(__name__)
+
+
+class ClearCacheBody(BaseModel):
+    """Optional station filter for the cache clear (slug, AEMET id or label)."""
+
+    station: str | None = None
 
 
 def _require_token(authorization: str | None) -> Response | None:
@@ -57,6 +68,76 @@ async def trigger_sync(
         content=json.dumps({"triggered": True}),
         media_type="application/json",
     )
+
+
+@router.get(
+    "/stats",
+    summary="Per-station cache statistics",
+    description=(
+        "Stored days, record counts and sync windows per station, for the "
+        "operations panel. Days are distinct calendar days with at least one "
+        "stored measurement."
+    ),
+)
+async def cache_stats(
+    service: Annotated[ObservationsService, Depends(get_observations_service)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> Response:
+    unauthorized = _require_token(authorization)
+    if unauthorized is not None:
+        return unauthorized
+    raw = await service.cache_stats()
+    enriched = []
+    for entry in raw:
+        station = next((s for s in STATIONS.values() if s.aemet_id == entry["station_id"]), None)
+        enriched.append(
+            {
+                "station_id": entry["station_id"],
+                "slug": station.slug if station else None,
+                "label": station.label if station else None,
+                "days": entry["days"],
+                "records": entry["records"],
+                "windows": entry["windows"],
+            }
+        )
+    return Response(content=json.dumps({"stations": enriched}), media_type="application/json")
+
+
+@router.post(
+    "/cache/clear",
+    summary="Delete cached measurements (optionally one station)",
+    description=(
+        "Removes stored measurements and sync bookkeeping. Without a station "
+        "body field, everything is cleared; the seeded demo day is also "
+        "removed on the public instance (re-seed: see the deployment README)."
+    ),
+)
+async def clear_cache(
+    service: Annotated[ObservationsService, Depends(get_observations_service)],
+    body: ClearCacheBody | None = None,
+    authorization: Annotated[str | None, Header()] = None,
+) -> Response:
+    unauthorized = _require_token(authorization)
+    if unauthorized is not None:
+        return unauthorized
+    station_id: str | None = None
+    if body is not None and body.station:
+        station = resolve_station(body.station)
+        if station is None:
+            return Response(
+                status_code=422,
+                content=json.dumps({"detail": f"Unknown station '{body.station}'."}),
+                media_type="application/json",
+            )
+        station_id = station.aemet_id
+    removed = await service.clear_cache(station_id)
+    logger.info(
+        "admin.cache.cleared station=%s measurements=%d windows=%d",
+        station_id or "all",
+        removed["measurements"],
+        removed["sync_windows"],
+    )
+    return Response(content=json.dumps(removed), media_type="application/json")
 
 
 def _logs_to_csv(entries: list[dict[str, object]]) -> str:

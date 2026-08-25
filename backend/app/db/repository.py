@@ -10,7 +10,7 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
@@ -172,6 +172,52 @@ class ObservationsRepository:
             result = await session.execute(statement)
             await session.commit()
         return int(getattr(result, "rowcount", 0) or 0)
+
+    async def cache_stats(self) -> list[dict[str, object]]:
+        """Per-station cache summary: stored days, records and sync windows."""
+        measurements = select(
+            Measurement.station_id,
+            func.count(func.distinct(func.date(Measurement.datetime_utc))).label("days"),
+            func.count().label("records"),
+        ).group_by(Measurement.station_id)
+        windows = select(SyncWindow.station_id, func.count().label("windows")).group_by(
+            SyncWindow.station_id
+        )
+        async with self._sessions() as session:
+            measure_rows = (await session.execute(measurements)).all()
+            window_rows = (await session.execute(windows)).all()
+        by_station = {
+            row.station_id: {
+                "station_id": row.station_id,
+                "days": int(row.days),
+                "records": int(row.records),
+                "windows": 0,
+            }
+            for row in measure_rows
+        }
+        for row in window_rows:
+            entry = by_station.setdefault(
+                row.station_id,
+                {"station_id": row.station_id, "days": 0, "records": 0, "windows": 0},
+            )
+            entry["windows"] = int(row.windows)
+        return list(by_station.values())
+
+    async def clear_cache(self, station_id: str | None = None) -> dict[str, int]:
+        """Delete stored measurements and sync bookkeeping (optionally one station)."""
+        measurements = delete(Measurement)
+        windows = delete(SyncWindow)
+        if station_id is not None:
+            measurements = measurements.where(Measurement.station_id == station_id)
+            windows = windows.where(SyncWindow.station_id == station_id)
+        async with self._sessions() as session:
+            measure_result = await session.execute(measurements)
+            window_result = await session.execute(windows)
+            await session.commit()
+        return {
+            "measurements": int(getattr(measure_result, "rowcount", 0) or 0),
+            "sync_windows": int(getattr(window_result, "rowcount", 0) or 0),
+        }
 
     async def aclose(self) -> None:
         """Dispose the engine."""

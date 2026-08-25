@@ -77,6 +77,13 @@ export function ExplorerPage() {
   const isFetching = status === "loading";
   const isError = status === "error";
 
+  // AEMET rate-limit failures are transient: Retry resumes from the chunks
+  // already cached, so the message guides the user instead of scaring them.
+  const errorMessage =
+    error?.message?.includes("AEMET unavailable") || error?.message?.includes("HTTP 429")
+      ? "AEMET is rate-limiting us right now. Click Retry to resume from the part already cached."
+      : (error?.message ?? "An unexpected error occurred while communicating with the AEMET API.");
+
   // While streaming, show the rows that have already arrived instead of an empty shell.
   const livePreviewActive = isFetching && (previewRows.length > 0);
   const effectiveRows: Row[] = response?.data ?? (livePreviewActive ? previewRows : []);
@@ -166,8 +173,7 @@ export function ExplorerPage() {
             <IconAlertTriangle size={18} className="error-icon" />
             <div className="error-content">
               <strong>Query Execution Failed:</strong>{" "}
-              {error?.message ||
-                "An unexpected error occurred while communicating with the AEMET API."}
+              {errorMessage}
             </div>
             <button type="button" className="error-retry-btn" onClick={handleRunQuery}>
               Retry

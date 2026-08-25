@@ -34,8 +34,16 @@ export function CachePanel({ active }: CachePanelProps) {
   }, [adminToken]);
 
   useEffect(() => {
-    if (active) void refresh();
-  }, [active, refresh]);
+    if (!active || !adminToken) return;
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 30_000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [active, adminToken, refresh]);
 
   const handleClear = useCallback(
     async (station: string | null) => {

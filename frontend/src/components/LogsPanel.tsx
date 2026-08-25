@@ -49,7 +49,15 @@ export function LogsPanel({ active }: LogsPanelProps) {
   }, [levelFilter, adminToken]);
 
   useEffect(() => {
-    if (active) void refresh();
+    if (!active) return;
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 10_000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [active, refresh]);
 
   const downloadCsv = useCallback(async () => {

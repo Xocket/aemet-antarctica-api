@@ -180,6 +180,28 @@ async def test_csv_format_streams_attachment(
 
 
 @respx.mock
+async def test_malformed_source_records_reported_in_meta(
+    client: AsyncClient[None, None],
+) -> None:
+    resolution_route(*ALIGNED).mock(
+        return_value=Response(200, json={"estado": 200, "datos": DATOS_URL})
+    )
+    payload = [
+        RECORDS[0],
+        {"fhora": "garbage-time"},  # malformed: unparseable timestamp
+        "not-a-mapping",  # malformed: wrong shape
+    ]
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=payload))
+    response = await client.get(
+        url(start="2024-01-05T00:00:00", end="2024-01-05T02:00:00", tz="%2B02:00")
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["meta"]["count"] == 1
+    assert body["meta"]["malformed_source_records"] == 2
+
+
+@respx.mock
 async def test_empty_window_returns_empty_data_not_error(client: AsyncClient[None, None]) -> None:
     resolution_route("2024-06-01T00:00:00UTC", "2024-06-02T00:00:00UTC").mock(
         return_value=Response(200, json={"estado": 404, "datos": None})

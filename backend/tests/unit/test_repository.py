@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 from app.db.models import Base, SyncWindow
 from app.db.repository import ObservationsRepository
 from app.domain.models import Observation
@@ -132,3 +133,35 @@ class TestSyncWindows:
         )
         removed = await repository.purge_windows_before(JCI, datetime(2026, 2, 1, tzinfo=UTC))
         assert removed == 1
+
+    async def test_re_recording_same_span_upserts_instead_of_duplicating(
+        self, repository: ObservationsRepository
+    ) -> None:
+        start = datetime(2026, 2, 10, tzinfo=UTC)
+        end = datetime(2026, 2, 11, tzinfo=UTC)
+        await repository.record_sync_window(
+            JCI,
+            start,
+            end,
+            record_count=144,
+            fetched_at=datetime(2026, 8, 24, 12, tzinfo=UTC),
+            malformed_count=2,
+        )
+        await repository.record_sync_window(
+            JCI,
+            start,
+            end,
+            record_count=200,
+            fetched_at=datetime(2026, 8, 24, 13, tzinfo=UTC),
+            malformed_count=5,
+        )
+        async with repository._engine.connect() as connection:
+            count = (
+                await connection.execute(sa.text("SELECT COUNT(*) FROM sync_windows"))
+            ).scalar_one()
+        assert count == 1
+        covering = await repository.find_covering_window(JCI, start, end)
+        assert covering is not None
+        assert covering.record_count == 200
+        assert covering.malformed_count == 5
+        assert covering.fetched_at_utc == datetime(2026, 8, 24, 13, tzinfo=UTC)

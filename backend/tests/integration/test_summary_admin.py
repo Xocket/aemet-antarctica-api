@@ -108,9 +108,11 @@ async def test_admin_sync_triggers_refresh(client: AsyncClient[None, None]) -> N
     )
     response = await client.post("/api/v1/admin/sync")
     assert response.status_code == 202
-    body = response.json()
-    assert body["triggered"] is True
-    assert set(body["summary"].keys()) == {"juan_carlos_i", "gabriel_de_castilla"}
+    assert response.json() == {"triggered": True}
+    # The background refresh completes within the ASGI request cycle, so both
+    # stations now report a recorded (empty) sync window.
+    stations = (await client.get("/api/v1/stations")).json()["stations"]
+    assert all(station["status"]["last_sync_utc"] is not None for station in stations)
 
 
 @respx.mock

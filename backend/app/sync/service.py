@@ -34,6 +34,8 @@ from app.service.observations import ObservationsRequest, RenderedRow
 
 logger = logging.getLogger(__name__)
 
+_SYNC_BOOKKEEPING_RETENTION_DAYS = 7
+
 
 @dataclass(frozen=True, slots=True)
 class CacheInfo:
@@ -151,8 +153,11 @@ class ObservationsService:
             covering.fetched_at_utc, covering.window_end_utc, now
         ):
             cache_info = CacheInfo(hit=True, fetched_at_utc=covering.fetched_at_utc.isoformat())
+            malformed = covering.malformed_count
         else:
-            fetched_at, did_fetch = await self._fetch_and_store(station, aligned_start, aligned_end)
+            fetched_at, did_fetch, malformed = await self._fetch_and_store(
+                station, aligned_start, aligned_end
+            )
             cache_info = CacheInfo(hit=not did_fetch, fetched_at_utc=fetched_at.isoformat())
 
         observations = await self._repository.fetch_range(
@@ -172,15 +177,16 @@ class ObservationsService:
             len(rows),
             cache_info.hit,
         )
-        return ServiceResult(rows=rows, malformed=0, cache=cache_info)
+        return ServiceResult(rows=rows, malformed=malformed, cache=cache_info)
 
     async def _fetch_and_store(
         self, station: Station, aligned_start: datetime, aligned_end: datetime
-    ) -> tuple[datetime, bool]:
+    ) -> tuple[datetime, bool, int]:
         """Fetch a day-aligned window exactly once per concurrent callers.
 
-        Returns ``(fetched_at_utc, did_fetch)`` — waiters released after a
-        concurrent fetch report ``did_fetch=False`` (effective cache hit).
+        Returns ``(fetched_at_utc, did_fetch, malformed)`` — waiters released
+        after a concurrent fetch report ``did_fetch=False`` (effective cache
+        hit) and inherit the fetched window's malformed-source counter.
         """
         key = f"{station.aemet_id}:{aligned_start.isoformat()}..{aligned_end.isoformat()}"
         async with self._flight.guard(key):
@@ -193,7 +199,7 @@ class ObservationsService:
             if covering is not None and self._is_fresh(
                 covering.fetched_at_utc, covering.window_end_utc, now
             ):
-                return covering.fetched_at_utc, False
+                return covering.fetched_at_utc, False, covering.malformed_count
 
             result = await self._client.fetch_window(station, aligned_start, aligned_end)
             await self._repository.upsert_measurements(result.observations)
@@ -203,6 +209,7 @@ class ObservationsService:
                 aligned_end,
                 len(result.observations),
                 fetched_at=now,
+                malformed_count=result.malformed,
             )
             logger.info(
                 "sync.window station=%s window=[%s..%s] records=%d malformed=%d",
@@ -212,7 +219,7 @@ class ObservationsService:
                 len(result.observations),
                 result.malformed,
             )
-            return now, True
+            return now, True, result.malformed
 
     # ------------------------------------------------------------------ #
     # summary (FR-21) & station status                                   #
@@ -248,7 +255,7 @@ class ObservationsService:
         """Last-sync bookkeeping for the stations catalogue (FR-21)."""
         last = await self._repository.last_sync(station)
         if last is None:
-            return {"last_sync_utc": None, "cached_windows": 0}
+            return {"last_sync_utc": None, "last_window_utc": None}
         return {
             "last_sync_utc": last.fetched_at_utc.isoformat(),
             "last_window_utc": [
@@ -258,7 +265,12 @@ class ObservationsService:
         }
 
     async def mark_window_synced(
-        self, station: Station, start_utc: datetime, end_utc: datetime
+        self,
+        station: Station,
+        start_utc: datetime,
+        end_utc: datetime,
+        *,
+        malformed_count: int = 0,
     ) -> datetime:
         """Record coverage for a window whose data is already persisted.
 
@@ -268,7 +280,14 @@ class ObservationsService:
         instead of re-fetching the whole range from AEMET.
         """
         now = self._clock()
-        await self._repository.record_sync_window(station, start_utc, end_utc, 0, fetched_at=now)
+        await self._repository.record_sync_window(
+            station,
+            start_utc,
+            end_utc,
+            0,
+            fetched_at=now,
+            malformed_count=malformed_count,
+        )
         logger.info(
             "sync.window.marked station=%s window=[%s..%s]",
             station.slug,
@@ -297,6 +316,13 @@ class ObservationsService:
                     aligned_end,
                     len(result.observations),
                     fetched_at=now,
+                    malformed_count=result.malformed,
+                )
+                # Housekeeping: coverage bookkeeping older than the retention
+                # window is dead weight (historical TTL is far shorter).
+                await self._repository.purge_windows_before(
+                    station,
+                    now - timedelta(days=_SYNC_BOOKKEEPING_RETENTION_DAYS),
                 )
                 summary[station.slug] = len(result.observations)
             except AemetError as exc:

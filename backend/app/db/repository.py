@@ -106,8 +106,14 @@ class ObservationsRepository:
         record_count: int,
         *,
         fetched_at: datetime,
+        malformed_count: int = 0,
     ) -> None:
-        """Persist a successfully fetched window (coverage bookkeeping)."""
+        """Persist a successfully fetched window (coverage bookkeeping).
+
+        Idempotent per ``(station, start, end)``: re-recording a span (the
+        background scheduler refreshes the same aligned window repeatedly)
+        updates freshness counters instead of appending duplicate rows.
+        """
         async with self._sessions() as session:
             statement = sqlite_insert(SyncWindow).values(
                 station_id=station.aemet_id,
@@ -115,6 +121,15 @@ class ObservationsRepository:
                 window_end_utc=end_utc,
                 fetched_at_utc=fetched_at,
                 record_count=record_count,
+                malformed_count=malformed_count,
+            )
+            statement = statement.on_conflict_do_update(
+                index_elements=["station_id", "window_start_utc", "window_end_utc"],
+                set_={
+                    "fetched_at_utc": statement.excluded.fetched_at_utc,
+                    "record_count": statement.excluded.record_count,
+                    "malformed_count": statement.excluded.malformed_count,
+                },
             )
             await session.execute(statement)
             await session.commit()

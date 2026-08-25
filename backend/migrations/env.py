@@ -68,6 +68,17 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
+    """Run migrations against the injected connection when available.
+
+    When started from the application lifespan (an event loop is already
+    running), the caller injects a sync connection through
+    ``config.attributes["connection"]`` — ``asyncio.run`` is impossible
+    there. The standalone CLI path keeps its own async engine.
+    """
+    connection = config.attributes.get("connection", None)
+    if connection is not None:
+        do_run_migrations(connection)
+        return
     asyncio.run(run_async_migrations())
 
 

@@ -1,7 +1,8 @@
 """Operator endpoints (ADR-0005).
 
 - ``POST /api/v1/admin/sync`` triggers the incremental recent-window
-  refresh out of band (useful before market open).
+  refresh out of band (useful before market open). The refresh runs as a
+  background task — the endpoint acknowledges immediately (202 Accepted).
 - ``GET /api/v1/admin/logs`` tails the in-process ring buffer of recent
   log records (JSON or CSV download) for quick troubleshooting from the
   frontend operations panel.
@@ -17,7 +18,7 @@ import io
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Response
 
 from app.api.deps import get_observations_service
 from app.core.config import get_settings
@@ -44,15 +45,16 @@ def _require_token(authorization: str | None) -> Response | None:
 )
 async def trigger_sync(
     service: Annotated[ObservationsService, Depends(get_observations_service)],
+    background_tasks: BackgroundTasks,
     authorization: Annotated[str | None, Header()] = None,
 ) -> Response:
     unauthorized = _require_token(authorization)
     if unauthorized is not None:
         return unauthorized
-    summary = await service.refresh_recent()
+    background_tasks.add_task(service.refresh_recent)
     return Response(
         status_code=202,
-        content=json.dumps({"triggered": True, "summary": summary}),
+        content=json.dumps({"triggered": True}),
         media_type="application/json",
     )
 

@@ -46,9 +46,10 @@ def create_app() -> FastAPI:
         client: AemetClient | None = None
         if settings.aemet_api_key.get_secret_value():
             client = AemetClient.build(settings)
-            repository = ObservationsRepository(build_engine(settings))
+            engine = build_engine(settings)
+            repository = ObservationsRepository(engine)
             try:
-                run_migrations(database_url=settings.database_url)
+                await run_migrations(engine, database_url=settings.database_url)
             except Exception:
                 logger.warning(
                     "db.migrations.fallback_create_all url=%s",

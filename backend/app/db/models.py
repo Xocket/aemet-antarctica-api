@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, types
+from sqlalchemy import DateTime, Integer, String, UniqueConstraint, types
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -64,6 +64,14 @@ class SyncWindow(Base):
     """
 
     __tablename__ = "sync_windows"
+    __table_args__ = (
+        UniqueConstraint(
+            "station_id",
+            "window_start_utc",
+            "window_end_utc",
+            name="uq_sync_window_span",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     station_id: Mapped[str] = mapped_column(String(16), index=True)
@@ -71,6 +79,7 @@ class SyncWindow(Base):
     window_end_utc: Mapped[datetime] = mapped_column(UTCDateTime)
     fetched_at_utc: Mapped[datetime] = mapped_column(UTCDateTime)
     record_count: Mapped[int] = mapped_column(Integer, default=0)
+    malformed_count: Mapped[int] = mapped_column(Integer, default=0)
 
     def __repr__(self) -> str:
         return (

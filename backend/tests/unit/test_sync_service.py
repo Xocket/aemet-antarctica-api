@@ -244,6 +244,30 @@ async def test_empty_source_window_is_cached_as_absence(
 
 
 @respx.mock
+async def test_malformed_count_propagates_from_fetch_and_cache(
+    service: ObservationsService,
+) -> None:
+    aemet_route("2026-02-10", "2026-02-11").mock(
+        return_value=Response(200, json={"estado": 200, "datos": DATOS_URL})
+    )
+    payload: list[object] = [
+        make_records("2026-02-10")[0],
+        {"temp": "1.0"},  # malformed: no usable timestamp
+        "garbage",  # malformed: not a mapping
+    ]
+    respx.get(DATOS_URL).mock(return_value=Response(200, json=payload))
+    request = request_for("2026-02-10T00:00:00+00:00", "2026-02-10T02:00:00+00:00")
+
+    first = await service.get_observations(request)
+    assert first.cache.hit is False
+    assert first.malformed == 2
+
+    second = await service.get_observations(request)
+    assert second.cache.hit is True
+    assert second.malformed == 2  # counter survives cache hits
+
+
+@respx.mock
 async def test_aggregation_uses_cached_data(
     service: ObservationsService,
 ) -> None:

@@ -436,7 +436,12 @@ in-memory ring buffer and exposed through \texttt{GET /api/v1/admin/logs}
 (minimum-level filter, JSON or CSV download, bearer-guarded). The settings
 drawer gains a small operations panel rendering the same tail, so a report
 like \emph{query X failed at 10:42} can be answered from the browser in
-seconds via the echoed request id.
+seconds via the echoed request id. The same drawer also shows per-station
+cache statistics (stored days and records, from
+\texttt{GET /api/v1/admin/stats}) and can clear the cache per station
+(\texttt{POST /api/v1/admin/cache/clear}), both authenticated with the
+admin token stored in the browser. The light theme is the default; the
+dark theme is a stored preference, never forced.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
 small-multiples timeseries with synchronised cursors, per-metric MIN/AVG/MAX

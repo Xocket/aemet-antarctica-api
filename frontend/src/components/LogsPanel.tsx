@@ -5,7 +5,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { ApiError, fetchServiceLogs, serviceLogsPath, type LogRecord } from "../api/client";
+import {
+  ApiError,
+  fetchServiceLogs,
+  fetchServiceLogsCsv,
+  type LogRecord,
+} from "../api/client";
+import { useSettings } from "../context/SettingsContext";
 
 const LEVELS = ["ALL", "DEBUG", "INFO", "WARNING", "ERROR"] as const;
 type LevelFilter = (typeof LEVELS)[number];
@@ -23,30 +29,51 @@ interface LogsPanelProps {
 }
 
 export function LogsPanel({ active }: LogsPanelProps) {
+  const { adminToken } = useSettings();
   const [records, setRecords] = useState<LogRecord[]>([]);
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("INFO");
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setRecords(await fetchServiceLogs(levelFilter === "ALL" ? null : levelFilter, 200));
+      setRecords(await fetchServiceLogs(levelFilter === "ALL" ? null : levelFilter, 200, adminToken));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load service logs.");
     } finally {
       setLoading(false);
     }
-  }, [levelFilter]);
+  }, [levelFilter, adminToken]);
 
   useEffect(() => {
     if (active) void refresh();
   }, [active, refresh]);
 
+  const downloadCsv = useCallback(async () => {
+    setDownloading(true);
+    try {
+      const blob = await fetchServiceLogsCsv(levelFilter === "ALL" ? null : levelFilter, 500, adminToken);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "service-logs.csv";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Log download failed.");
+    } finally {
+      setDownloading(false);
+    }
+  }, [levelFilter, adminToken]);
+
   return (
     <section className="setting-group logs-section" aria-label="Service logs">
-      <label className="setting-label">Operations — Service Log Tail</label>
+      <label className="setting-label">Operations - Service Log Tail</label>
 
       <div className="logs-controls">
         <select
@@ -62,15 +89,23 @@ export function LogsPanel({ active }: LogsPanelProps) {
           ))}
         </select>
         <button type="button" className="segment-btn" onClick={() => void refresh()} disabled={loading}>
-          {loading ? "Loading…" : "Refresh"}
+          {loading ? "Loading..." : "Refresh"}
         </button>
-        <a
+        <button
+          type="button"
           className="segment-btn logs-download"
-          href={serviceLogsPath(levelFilter === "ALL" ? null : levelFilter, 500, "csv")}
+          onClick={() => void downloadCsv()}
+          disabled={downloading || !adminToken}
         >
-          CSV
-        </a>
+          {downloading ? "Saving..." : "CSV"}
+        </button>
       </div>
+
+      {!adminToken ? (
+        <p className="setting-help logs-error">
+          Logs are protected. Add the admin token in Settings above to see them.
+        </p>
+      ) : null}
 
       {error ? <p className="setting-help logs-error">{error}</p> : null}
 

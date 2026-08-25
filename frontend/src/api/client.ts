@@ -15,8 +15,9 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal });
+async function getJson<T>(path: string, signal?: AbortSignal, token?: string): Promise<T> {
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const response = await fetch(path, { signal, headers });
   if (!response.ok) {
     let title = `HTTP ${response.status}`;
     let detail = response.statusText;
@@ -172,9 +173,64 @@ export function serviceLogsPath(level: string | null, limit: number, format: "js
 export async function fetchServiceLogs(
   level: string | null,
   limit = 200,
+  token?: string,
 ): Promise<LogRecord[]> {
   const body = await getJson<{ records: LogRecord[]; count: number }>(
     serviceLogsPath(level, limit, "json"),
+    undefined,
+    token,
   );
   return body.records;
+}
+
+export async function fetchServiceLogsCsv(
+  level: string | null,
+  limit = 500,
+  token?: string,
+): Promise<Blob> {
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const response = await fetch(serviceLogsPath(level, limit, "csv"), { headers });
+  if (!response.ok) {
+    throw new ApiError(response.status, `HTTP ${response.status}`, response.statusText);
+  }
+  return response.blob();
+}
+
+export interface CacheStats {
+  station_id: string;
+  slug: string | null;
+  label: string | null;
+  days: number;
+  records: number;
+  windows: number;
+}
+
+export async function fetchCacheStats(token?: string): Promise<CacheStats[]> {
+  const body = await getJson<{ stations: CacheStats[] }>(`${BASE}/admin/stats`, undefined, token);
+  return body.stations;
+}
+
+export async function clearCache(
+  token: string,
+  station?: string,
+): Promise<{ measurements: number; sync_windows: number }> {
+  const response = await fetch(`${BASE}/admin/cache/clear`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(station ? { station } : {}),
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      detail = body.detail ?? detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(response.status, `HTTP ${response.status}`, detail);
+  }
+  return (await response.json()) as { measurements: number; sync_windows: number };
 }

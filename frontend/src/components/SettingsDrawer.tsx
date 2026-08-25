@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useSettings } from "../context/SettingsContext";
 import type { Aggregation } from "../types/api";
 import { DEFAULT_SETTINGS, type DecimalPrecision, type Theme, type TimeFormat } from "../types/settings";
+import { CachePanel } from "./CachePanel";
 import { LogsPanel } from "./LogsPanel";
 import { IconMoon, IconSun, IconX } from "./Icons";
 
@@ -23,6 +24,8 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
     setTimeFormat,
     setDecimalPrecision,
     updateSettings,
+    adminToken,
+    setAdminToken,
   } = useSettings();
 
   // Close on Escape key press
@@ -50,7 +53,7 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
         <div className="drawer-header">
           <div>
             <h2 className="drawer-title">Explorer Settings</h2>
-            <p className="drawer-subtitle">Preferences applied instantly and saved locally</p>
+            <p className="drawer-subtitle">Settings apply instantly and are saved locally</p>
           </div>
           <button
             type="button"
@@ -193,6 +196,29 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               <option value="monthly">Monthly Mean</option>
             </select>
           </section>
+
+          {/* Admin token for the protected operations endpoints */}
+          <section className="setting-group">
+            <label className="setting-label" htmlFor="admin-token-input">
+              Admin Token
+            </label>
+            <input
+              id="admin-token-input"
+              type="password"
+              className="setting-input"
+              placeholder="Bearer token for /admin endpoints"
+              value={adminToken}
+              onChange={(e) => setAdminToken(e.target.value)}
+              autoComplete="off"
+            />
+            <p className="setting-help">
+              The ADMIN_SYNC_TOKEN of the backend (see .env). Needed to view the log
+              tail, cache stats and to clear the cache. Stored only in this browser.
+            </p>
+          </section>
+
+          {/* Cached data overview and clear */}
+          <CachePanel active={isOpen} />
 
           {/* Operations: service log tail (R4) */}
           <LogsPanel active={isOpen} />

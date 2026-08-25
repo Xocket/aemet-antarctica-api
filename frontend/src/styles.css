@@ -3719,3 +3719,28 @@ body {
   visibility: visible;
   transform: translateY(0);
 }
+
+/* Settings drawer: admin token input, cache panel */
+.setting-input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+}
+.setting-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.cache-summary {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.cache-clear-btn {
+  font-size: 11px;
+  padding: 2px 8px;
+}

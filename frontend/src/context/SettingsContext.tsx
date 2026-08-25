@@ -21,12 +21,14 @@ interface SettingsContextType {
   decimalPrecision: DecimalPrecision;
   decimalSeparator: DecimalSeparator;
   chartViewMode: ChartViewMode;
+  adminToken: string;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
   setTimeFormat: (format: TimeFormat) => void;
   setDecimalPrecision: (precision: DecimalPrecision) => void;
   setDecimalSeparator: (separator: DecimalSeparator) => void;
   setChartViewMode: (mode: ChartViewMode) => void;
+  setAdminToken: (token: string) => void;
   updateSettings: (updates: Partial<AppSettings>) => void;
 }
 
@@ -84,6 +86,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     updateSettings({ decimalSeparator });
   const setChartViewMode = (chartViewMode: ChartViewMode) =>
     updateSettings({ chartViewMode });
+  const setAdminToken = (adminToken: string) => updateSettings({ adminToken });
 
   return (
     <SettingsContext.Provider
@@ -94,12 +97,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         decimalPrecision: settings.decimalPrecision,
         decimalSeparator: settings.decimalSeparator,
         chartViewMode: settings.chartViewMode,
+        adminToken: settings.adminToken,
         toggleTheme,
         setTheme,
         setTimeFormat,
         setDecimalPrecision,
         setDecimalSeparator,
         setChartViewMode,
+        setAdminToken,
         updateSettings,
       }}
     >

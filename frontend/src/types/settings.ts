@@ -15,6 +15,7 @@ export interface AppSettings {
   defaultStation: string;
   defaultAggregation: Aggregation;
   chartViewMode: ChartViewMode;
+  adminToken: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -25,4 +26,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultStation: "juan_carlos_i",
   defaultAggregation: "hourly",
   chartViewMode: "small-multiples",
+  adminToken: "",
 };

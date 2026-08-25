@@ -440,8 +440,10 @@ seconds via the echoed request id. The same drawer also shows per-station
 cache statistics (stored days and records, from
 \texttt{GET /api/v1/admin/stats}) and can clear the cache per station
 (\texttt{POST /api/v1/admin/cache/clear}), both authenticated with the
-admin token stored in the browser. The light theme is the default; the
-dark theme is a stored preference, never forced.
+admin token stored in the browser. The tail and the cache stats poll while
+the drawer is open, so the effect of a long query (its request lines, its
+stream events, its cached days) is visible within seconds. The light theme
+is the default; the dark theme is a stored preference, never forced.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
 small-multiples timeseries with synchronised cursors, per-metric MIN/AVG/MAX

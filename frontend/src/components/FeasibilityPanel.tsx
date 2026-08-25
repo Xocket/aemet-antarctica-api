@@ -120,10 +120,10 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
             >
               <IconInfo size={13} />
               <span className="metric-info-tooltip" role="tooltip">
-                Directly from the queried data: the arithmetic mean of the 10-minute wind
-                samples. The "hub height calc" tag is aspirational — no hub-height
-                extrapolation is applied; a real wind study would scale from the ~10 m
-                measurement height to the turbine hub.
+                Directly from the queried data, the arithmetic mean of the 10-minute wind
+                samples. The "hub height calc" tag refers to how a real wind study would
+                scale this from the ~10 m measurement height to the turbine hub, which is
+                not applied here.
               </span>
             </span>
           </div>
@@ -158,8 +158,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
               <span className="metric-info-tooltip" role="tooltip">
                 Computed from the queried data as 0.5·ρ·E[v³] over all samples. Air density
                 ρ comes from the ideal gas law using the window's average station pressure
-                and temperature. Liberty: ρ is a window average, not per-sample, and
-                humidity is not modelled.
+                and temperature, so it is an approximation, and humidity is not modelled.
               </span>
             </span>
           </div>
@@ -193,7 +192,7 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
               <IconInfo size={13} />
               <span className="metric-info-tooltip" role="tooltip">
                 Straight from the data: the share of queried samples with temperature below
-                0 °C. No liberties taken.
+                0 °C.
               </span>
             </span>
           </div>
@@ -227,8 +226,8 @@ export const FeasibilityPanel = React.memo(function FeasibilityPanel({ rows, sta
               <IconInfo size={13} />
               <span className="metric-info-tooltip" role="tooltip">
                 Straight from the data: the share of queried samples with wind speed above
-                15 m/s. Liberty: 15 m/s is our chosen cut-out proxy — real turbines follow
-                manufacturer-specific cut-out curves.
+                15 m/s. The 15 m/s threshold is our chosen cut-out proxy; real turbines
+                follow manufacturer-specific cut-out curves.
               </span>
             </span>
           </div>

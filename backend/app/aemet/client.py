@@ -39,7 +39,7 @@ from app.domain.stations import Station
 logger = logging.getLogger(__name__)
 
 _MAX_RETRY_AFTER_SECONDS = 60.0
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = 8
 
 
 class AemetError(Exception):
@@ -254,7 +254,10 @@ class AemetClient:
             if not_found == "empty":
                 return {"estado": 404}
             raise AemetRetryableError("datos URL not yet materialised (HTTP 404)")
-        if response.status_code == 429 or response.status_code >= 500:
+        if response.status_code == 429:
+            retry_after = _parse_retry_after(response) or 2.5
+            raise AemetRetryableError("upstream HTTP 429", retry_after=retry_after)
+        if response.status_code >= 500:
             raise AemetRetryableError(
                 f"upstream HTTP {response.status_code}",
                 retry_after=_parse_retry_after(response),

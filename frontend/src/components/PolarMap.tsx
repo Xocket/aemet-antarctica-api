@@ -167,14 +167,14 @@ export const PolarMap = React.memo(function PolarMap({
             );
           })}
 
-          {/* Island captions (positioned cleanly away from station pins) */}
+          {/* Island captions (positioned cleanly away from island contours) */}
           {islands
             .filter((island) => island.name === "Livingston Island")
             .map((island) => (
               <text
                 key={`caption-${island.name}`}
-                x={island.centroid[0] - 65}
-                y={island.centroid[1] - 25}
+                x={island.centroid[0] - 110}
+                y={island.centroid[1] - 90}
                 className="island-caption-text clickable-island-text"
                 onClick={() => handleIslandClick("Livingston Island")}
               >
@@ -186,8 +186,8 @@ export const PolarMap = React.memo(function PolarMap({
             .map((island) => (
               <text
                 key={`caption-${island.name}`}
-                x={island.centroid[0] - 50}
-                y={island.centroid[1] - 22}
+                x={island.centroid[0] - 165}
+                y={island.centroid[1] + 10}
                 className="island-caption-text clickable-island-text"
                 onClick={() => handleIslandClick("Deception Island")}
               >

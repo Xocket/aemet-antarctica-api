@@ -22,6 +22,7 @@ it reports progress, and repeated queries are served instantly.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
@@ -122,6 +123,7 @@ async def _event_generator(
             chunk_result = await service.get_observations(chunk_request)
             if not chunk_result.cache.hit:
                 any_upstream_fetch = True
+                await asyncio.sleep(0.12)
             days_done += max(1, (chunk_end - chunk_start).days)
             records_so_far += len(chunk_result.rows)
 
@@ -144,9 +146,24 @@ async def _event_generator(
                     "cache_hit": chunk_result.cache.hit,
                 },
             )
+
+            # Live preview matching the requested aggregation mode
+            if request.aggregation != Aggregation.NONE:
+                chunk_agg_req = ObservationsRequest(
+                    station=request.station,
+                    start_utc=chunk_start,
+                    end_utc=chunk_end,
+                    aggregation=request.aggregation,
+                    types=request.types,
+                )
+                chunk_agg_res = await service.get_observations(chunk_agg_req)
+                preview_rows = [row.as_dict() for row in chunk_agg_res.rows]
+            else:
+                preview_rows = [row.as_dict() for row in chunk_result.rows]
+
             yield _sse(
                 "data",
-                {"rows": [row.as_dict() for row in chunk_result.rows]},
+                {"rows": preview_rows},
             )
 
         # All chunks are persisted: mark the full span covered so subsequent

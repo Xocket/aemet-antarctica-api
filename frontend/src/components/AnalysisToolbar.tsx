@@ -7,8 +7,9 @@
 
 import React from "react";
 
-import type { Aggregation, Metric, QueryFilters } from "../types/api";
+import type { Metric, QueryFilters } from "../types/api";
 import { POLAR_STATIONS } from "../types/stations";
+import { AggregationCombobox } from "./AggregationCombobox";
 import { IconGauge, IconThermometer, IconWikipedia, IconWind } from "./Icons";
 import { ModernDateRangePicker } from "./ModernDateRangePicker";
 import { TimezoneCombobox } from "./TimezoneCombobox";
@@ -208,18 +209,11 @@ export function AnalysisToolbar({
 
         <div className="toolbar-segment toolbar-aggregation-segment">
           <label className="toolbar-label">AGGREGATION</label>
-          <select
-            className="toolbar-select font-tabular"
+          <AggregationCombobox
             value={filters.aggregation}
-            onChange={(e) => onChange({ ...filters, aggregation: e.target.value as Aggregation })}
+            onChange={(aggregation) => onChange({ ...filters, aggregation })}
             disabled={loading}
-            aria-label="Temporal Aggregation"
-          >
-            <option value="none">Raw (10-Min)</option>
-            <option value="hourly">Hourly Mean</option>
-            <option value="daily">Daily Mean</option>
-            <option value="monthly">Monthly Mean</option>
-          </select>
+          />
         </div>
 
         {/* 3. Channels Selector with SVG Background Landscape */}

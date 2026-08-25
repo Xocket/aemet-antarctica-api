@@ -323,43 +323,45 @@ seconds via the echoed request id.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
 small-multiples timeseries (synchronised cursors, per-metric domains,
-MIN/AVG/MAX pills), a combined multi-axis overlay mode, a wind-energy
+MIN/MEAN/MAX pills), a combined multi-axis overlay mode, a wind-energy
 feasibility panel computing mean power density $\mathrm{E}[0.5\,\rho v^3]$
 with air density derived from \emph{measured} pressure and temperature, a
 geographic station map rendered from real Natural Earth 10m shorelines under
-a polar stereographic projection with DMS coordinate read-outs, light/dark
-themes, an IANA timezone combobox and a campaign-preset date range picker ---
-all TypeScript strict, all wired to the same versioned API.
+a 5$\times$-zoomed polar stereographic projection with DMS coordinate read-outs,
+light/dark themes, an IANA timezone combobox, a temporal aggregation combobox,
+a 42-slot fixed geometry campaign-preset date range picker, and dynamic
+precision/separator switches --- all TypeScript strict, all wired to the same
+versioned API.
 
 %----------------------------------------------------------------------
 \section{Testing strategy}
 
 \begin{itemize}[nosep]
-  \item \textbf{Unit} (79): parser incl.\ live-fixture shapes and
+  \item \textbf{Backend Unit} (90 tests): parser incl.\ live-fixture shapes and
         \texttt{"NaN"} handling; the timezone/DST engine; aggregation
         (bucket boundaries, partial buckets, null-safe means, station-zone
         attribution); token bucket (deterministic fake clock + recorded
-        sleeps); client (two-step flow, 401/404/429/timeout paths, Retry-After);
-        repository (round-trip, upsert idempotence, window coverage, purge)
-        against a temp SQLite file; service (TTL expiry with a fake clock,
-        absence caching, single-flight).
-  \item \textbf{Integration} (26): full ASGI stack with mocked upstream ---
-        happy paths, validation matrix (bad datetime, offset-in-input, bad
-        tz, unknown station, inverted range, span guard), envelope shape,
+        sleeps); client (two-step flow, 401/404/429/timeout paths, 8-attempt
+        resilience with Retry-After); repository (round-trip, upsert idempotence,
+        window coverage, purge) against a temp SQLite file; service (TTL expiry
+        with a fake clock, absence caching, single-flight).
+  \item \textbf{Backend Integration} (30 tests): full ASGI stack with mocked
+        upstream --- happy paths, validation matrix (bad datetime, offset-in-input,
+        bad tz, unknown station, inverted range, span guard), envelope shape,
         CSV, request-ID echo, 503-when-unconfigured, summary/stations/admin,
         and the SSE streaming contract (ordered progress events, live
-        preview rows, done $\equiv$ /observations equivalence).
-  \item \textbf{Frontend} (30): query-string building (types/tz/format rules),
+        incremental preview rows, done $\equiv$ /observations equivalence).
+  \item \textbf{Frontend Vitest} (31 tests): query-string building (types/tz/format rules),
         SSE hook consumption (progress/data/done ordering, short-window
         fallback, cancellation, error surfacing), real-coordinate projection
         verification for the station map, explorer render with
-        chart/table/cache banner, and error surfacing.
+        chart/table/cache banner, summary telemetry calculations, and error surfacing.
   \item \textbf{Live} (opt-in, excluded from CI): a probe script
         (\texttt{scripts/probe\_api.py}) verified the real API during
         development and recorded the committed fixture.
 \end{itemize}
 
-Coverage: 90\% backend (strict mypy clean; ruff clean; both enforced in CI
+Coverage: 90\% backend (120/120 tests passing; strict mypy clean; ruff clean; both enforced in CI
 alongside the frontend lint/test/build and Docker image builds).
 
 %----------------------------------------------------------------------

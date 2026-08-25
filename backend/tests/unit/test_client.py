@@ -156,8 +156,8 @@ async def test_datos_url_persistently_missing_raises_unavailable() -> None:
     client, sleep = make_client()
     with pytest.raises(AemetUnavailableError):
         await client.fetch_window(STATION, START, END)
-    assert len(datos.calls) == 5  # bounded attempts, then surfaced
-    assert len(sleep.waits) == 4
+    assert len(datos.calls) == 8  # bounded attempts, then surfaced
+    assert len(sleep.waits) == 7
     await client.aclose()
 
 

@@ -26,7 +26,7 @@ from app.api.deps import get_observations_service
 from app.core.config import get_settings
 from app.core.logbuffer import RingBufferHandler
 from app.core.logging import get_log_buffer
-from app.domain.stations import STATIONS, resolve_station
+from app.domain.stations import resolve_station
 from app.sync.service import ObservationsService
 
 router = APIRouter(prefix="/admin", tags=["ops"])
@@ -68,39 +68,6 @@ async def trigger_sync(
         content=json.dumps({"triggered": True}),
         media_type="application/json",
     )
-
-
-@router.get(
-    "/stats",
-    summary="Per-station cache statistics",
-    description=(
-        "Stored days, record counts and sync windows per station, for the "
-        "operations panel. Days are distinct calendar days with at least one "
-        "stored measurement."
-    ),
-)
-async def cache_stats(
-    service: Annotated[ObservationsService, Depends(get_observations_service)],
-    authorization: Annotated[str | None, Header()] = None,
-) -> Response:
-    unauthorized = _require_token(authorization)
-    if unauthorized is not None:
-        return unauthorized
-    raw = await service.cache_stats()
-    enriched = []
-    for entry in raw:
-        station = next((s for s in STATIONS.values() if s.aemet_id == entry["station_id"]), None)
-        enriched.append(
-            {
-                "station_id": entry["station_id"],
-                "slug": station.slug if station else None,
-                "label": station.label if station else None,
-                "days": entry["days"],
-                "records": entry["records"],
-                "windows": entry["windows"],
-            }
-        )
-    return Response(content=json.dumps({"stations": enriched}), media_type="application/json")
 
 
 @router.post(

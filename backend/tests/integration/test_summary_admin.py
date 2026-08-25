@@ -203,7 +203,8 @@ async def test_stream_logs_lifecycle(client: AsyncClient[None, None]) -> None:
 
 
 @respx.mock
-async def test_admin_stats_reports_cache_after_seed(client: AsyncClient[None, None]) -> None:
+async def test_stations_include_public_cache_stats(client: AsyncClient[None, None]) -> None:
+    """Cache totals are public (no token) via the stations catalogue."""
     respx.get(
         f"{BASE}/antartida/datos/fechaini/2024-01-05T00:00:00UTC"
         f"/fechafin/2024-01-06T00:00:00UTC/estacion/89064"
@@ -214,15 +215,15 @@ async def test_admin_stats_reports_cache_after_seed(client: AsyncClient[None, No
         "?station=juan_carlos_i&start=2024-01-05T00:00:00&end=2024-01-05T01:00:00"
     )
 
-    response = await client.get("/api/v1/admin/stats")
+    response = await client.get("/api/v1/stations")
     assert response.status_code == 200
     stations = response.json()["stations"]
-    assert len(stations) == 1
-    jci = stations[0]
-    assert jci["slug"] == "juan_carlos_i"
-    assert jci["days"] == 1
-    assert jci["records"] == 2
-    assert jci["windows"] == 1
+    by_slug = {s["slug"]: s for s in stations}
+    jci = by_slug["juan_carlos_i"]["status"]
+    assert jci["cached_days"] == 1
+    assert jci["cached_records"] == 2
+    assert jci["cache_windows"] == 1
+    assert by_slug["gabriel_de_castilla"]["status"]["cached_records"] == 0
 
 
 @respx.mock
@@ -245,7 +246,8 @@ async def test_admin_cache_clear_empties_and_allows_refetch(
     assert removed["measurements"] == 2
     assert removed["sync_windows"] == 1
 
-    assert (await client.get("/api/v1/admin/stats")).json()["stations"] == []
+    stations = (await client.get("/api/v1/stations")).json()["stations"]
+    assert all(s["status"]["cached_records"] == 0 for s in stations)
 
     # A new query refetches from upstream and repopulates the cache.
     respx.get(

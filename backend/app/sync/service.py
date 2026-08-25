@@ -258,26 +258,30 @@ class ObservationsService:
         rows = _render(observations, None, request.types)
         return ServiceResult(rows=rows, malformed=malformed, cache=cache_info, body=body)
 
-    async def cache_stats(self) -> list[dict[str, object]]:
-        """Per-station cache summary for the operations panel."""
-        return await self._repository.cache_stats()
-
     async def clear_cache(self, station_id: str | None = None) -> dict[str, int]:
         """Delete stored measurements and sync bookkeeping (optionally one station)."""
         return await self._repository.clear_cache(station_id)
 
     async def station_status(self, station: Station) -> dict[str, object]:
-        """Last-sync bookkeeping for the stations catalogue (FR-21)."""
+        """Last-sync bookkeeping plus cache totals for the stations catalogue."""
         last = await self._repository.last_sync(station)
-        if last is None:
-            return {"last_sync_utc": None, "last_window_utc": None}
-        return {
-            "last_sync_utc": last.fetched_at_utc.isoformat(),
-            "last_window_utc": [
-                last.window_start_utc.isoformat(),
-                last.window_end_utc.isoformat(),
-            ],
+        stats = await self._repository.cache_stats()
+        entry = next((s for s in stats if s["station_id"] == station.aemet_id), None)
+        result: dict[str, object] = {
+            "last_sync_utc": None,
+            "last_window_utc": None,
+            "cached_days": entry["days"] if entry else 0,
+            "cached_records": entry["records"] if entry else 0,
+            "cache_windows": entry["windows"] if entry else 0,
         }
+        if last is None:
+            return result
+        result["last_sync_utc"] = last.fetched_at_utc.isoformat()
+        result["last_window_utc"] = [
+            last.window_start_utc.isoformat(),
+            last.window_end_utc.isoformat(),
+        ]
+        return result
 
     async def mark_window_synced(
         self,

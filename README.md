@@ -25,7 +25,7 @@ Every challenge requirement is mapped to its implementation in [docs/COMPLIANCE.
 
 ## What the service does
 
-### Part 1 — Weather data API
+### Part 1: Weather data API
 
 - The API gives data for temperature, pressure and wind speed.
 - Data comes every 10 minutes.
@@ -33,7 +33,7 @@ Every challenge requirement is mapped to its implementation in [docs/COMPLIANCE.
 - All dates use the time zone Europe/Madrid, with the correct summer and winter offset.
 - You can download the data as JSON or CSV.
 
-### Part 2 — Cache and source protection
+### Part 2: Cache and source protection
 
 - The service stores all fetched data in SQLite.
 - A second request for the same period does not call AEMET again. It uses the cache.
@@ -42,7 +42,7 @@ Every challenge requirement is mapped to its implementation in [docs/COMPLIANCE.
 - A background job refreshes the most recent data every 30 minutes.
 - The design supports adding more stations and more load. The path is in Section 10 of the technical report.
 
-### Part 3 — Web app
+### Part 3: Web app
 
 - A web app to query, plot and download the data.
 - Charts for the three weather values.
@@ -98,16 +98,27 @@ flowchart TD
 
 ## How to run the project
 
-You need one of the following:
+Three ways to run the project:
 
-- **Docker** (Option A), or
-- **Python 3.12** and **Node.js 20+** (Option B).
+- **Live instance** (Option A): already running, nothing to install.
+- **Docker** (Option B): the full stack in containers.
+- **Python 3.12 and Node.js 20+** (Option C): each part in a terminal.
 
-You also need a free AEMET API key.
+Options B and C need a free AEMET API key. The live instance already has one.
 
-**Get the key first.** Go to <https://opendata.aemet.es/centrodedescargas/inicio> and register. Use a **personal** email address. AEMET blocks corporate email addresses.
+**Get the key first (Options B and C).** Go to <https://opendata.aemet.es/centrodedescargas/inicio> and register. Use a **personal** email address. AEMET blocks corporate email addresses.
 
-### Option A: Docker (recommended)
+### Option A: Live instance
+
+Open <https://aemet.dbostan.com>. The web app is already running, with both stations, sample data and live AEMET data on demand. No setup, no API key.
+
+The live instance runs the exact code from this repository. It ships with a full day of real sample data for both stations (1 March 2026), so the first query is instant, and every other window is fetched from AEMET and cached. The admin endpoints are protected by a token.
+
+#### How updates reach the live instance
+
+Every push to `main` runs the CI pipeline (tests, type checks, lint) on GitHub. A watcher on the server checks the repository every two minutes, and when a new commit arrives it pulls the code, rebuilds the backend and frontend containers and restarts them. The backend must pass its health check, otherwise the server rolls back to the previous commit and rebuilds. The whole cycle takes about four minutes from push to live site.
+
+### Option B: Docker (recommended for local development)
 
 1. Clone the repository.
 
@@ -138,7 +149,7 @@ You also need a free AEMET API key.
 
 The database is stored in a Docker volume. Your data stays after a restart. Use `docker compose down -v` to delete the database.
 
-### Option B: Run without Docker (terminal)
+### Option C: Run without Docker (terminal)
 
 First install the tools:
 
@@ -208,7 +219,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `AEMET_API_KEY` | — | Your AEMET API key. Required. |
+| `AEMET_API_KEY` | none | Your AEMET API key. Required. |
 | `AEMET_BASE_URL` | `https://opendata.aemet.es/opendata/api` | The AEMET API address. |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/aemet.db` | The local database location. |
 | `CACHE_TTL_HISTORICAL_HOURS` | `24` | Hours that old data stays cached. |
@@ -217,7 +228,7 @@ All settings live in `.env`. See [`.env.example`](.env.example) for the full lis
 | `SCHEDULER_INTERVAL_MINUTES` | `30` | How often the background refresh runs. |
 | `RATE_LIMIT_CAPACITY` / `RATE_LIMIT_RATE_PER_SECOND` | `5` / `0.5` | Limit for AEMET calls. |
 | `CORS_ORIGINS` | dev origins | Origins that may call the API. |
-| `ADMIN_SYNC_TOKEN` | — | Optional token for the admin endpoints. |
+| `ADMIN_SYNC_TOKEN` | none | Optional token for the admin endpoints. |
 | `LOG_LEVEL` / `LOG_FORMAT` | `INFO` / `text` | Logging level and format (`text` or `json`). |
 
 ---
@@ -238,8 +249,8 @@ curl "http://localhost:8000/api/v1/observations?station=juan_carlos_i&start=2024
 
 | Problem | Cause | Fix |
 |---|---|---|
-| `503` — "Service not configured" | No `AEMET_API_KEY` in `.env`. | Add the key and restart the service. |
-| `503` — "Upstream configuration error" | AEMET rejected the key. | Get a key with a personal email address. |
+| `503`: "Service not configured" | No `AEMET_API_KEY` in `.env`. | Add the key and restart the service. |
+| `503`: "Upstream configuration error" | AEMET rejected the key. | Get a key with a personal email address. |
 | Empty data for recent dates | Austral winter. The station is closed. | Query a campaign season range. |
 | The first query is slow | Cold cache. The service must fetch from AEMET (limited to ~0.5 calls per second). | Wait. The next query for the same period is fast. |
 | `422` validation error | Wrong date format, station or range. | Use the formats from the table above. |

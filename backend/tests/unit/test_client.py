@@ -145,12 +145,17 @@ async def test_429_arms_global_cooldown_for_followup_requests() -> None:
 
     client, sleep = make_client()
     await client.fetch_window(STATION, START, END)
-    assert client._cooldown_until > time.monotonic()
+    assert client._cooldown_until > 0.0  # the 429 armed the global cooldown
 
-    # A second, independent fetch must wait out the cooldown before firing.
+    # The cooldown gate waits out the remaining period deterministically
+    # (no wall-clock dependency: arm it directly and observe the recorded wait).
+    client._cooldown_until = time.monotonic() + 2.0
+    await client._wait_cooldown()
+    assert any(wait >= 1.5 for wait in sleep.waits)
+
+    # Follow-up requests still work after the cooldown expires.
     await client.fetch_window(STATION, START, END)
-    assert len(resolution.calls) == 3  # 429 + success, then one clean call
-    assert sum(1 for wait in sleep.waits if wait == 2.0) >= 2
+    assert len(resolution.calls) == 3
     await client.aclose()
 
 

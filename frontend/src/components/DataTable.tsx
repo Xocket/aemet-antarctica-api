@@ -46,16 +46,6 @@ export const DataTable = React.memo(function DataTable({ rows, aggregation, type
   const columns = useMemo(() => {
     const cols = [];
 
-    // Station Name (shown when raw records are present)
-    if (aggregation === "none") {
-      cols.push(
-        columnHelper.accessor("station", {
-          header: "Station",
-          cell: (info) => <span className="cell-station">{info.getValue() ?? "—"}</span>,
-        }),
-      );
-    }
-
     // Split Date Column
     cols.push(
       columnHelper.accessor("datetime", {

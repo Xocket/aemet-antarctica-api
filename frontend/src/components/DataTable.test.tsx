@@ -46,7 +46,7 @@ describe("DataTable", () => {
     expect(screen.getByText("8.50")).toBeInTheDocument();
   });
 
-  it("renders station column for raw aggregation", () => {
+  it("omits station column across aggregations for clean typography", () => {
     render(
       <SettingsProvider>
         <DataTable
@@ -57,7 +57,6 @@ describe("DataTable", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByText("Station")).toBeInTheDocument();
-    expect(screen.getAllByText("Juan Carlos I").length).toBe(2);
+    expect(screen.queryByText("Station")).not.toBeInTheDocument();
   });
 });

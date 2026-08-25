@@ -96,8 +96,9 @@ Output dataset fields (source → output):
 | `pres` | `pressure` | Pressure | hPa |
 | `vel` | `speed` | Wind speed | m/s |
 
-Missing/unparseable source values become `null` (never dropped silently; reported in
-response `meta.quality` counters). Non-numeric sentinels (e.g. `""`) treated as missing.
+Missing/unparseable source values become `null` (never dropped silently; counted
+per fetched window and reported in response `meta.malformed_source_records`).
+Non-numeric sentinels (e.g. `""`) treated as missing.
 
 ### FR-10 Output datetime contract
 Every output `datetime` **shall** be rendered in **Europe/Madrid (CET/CEST)** and
@@ -246,8 +247,8 @@ and **use of TypeScript**. → React + Vite + TS strict (ADR-0006).
 | FR-10/11 | `domain/timezones.py` | `tests/unit/test_dst.py` | README §DST, report |
 | FR-12 | `tests/**` | CI | ADR-0007 |
 | FR-13 | repo itself | CI | CON-2 |
-| FR-14 | `db/*` | `tests/integration/test_repository.py` | ADR-0004 |
-| FR-15/16 | `sync/service.py` | `tests/integration/test_sync.py` | ADR-0004 |
+| FR-14 | `db/*` | `tests/unit/test_repository.py` | ADR-0004 |
+| FR-15/16 | `sync/service.py` | `tests/unit/test_sync_service.py` | ADR-0004 |
 | FR-17 | `aemet/client.py`, `core/ratelimit.py` | `tests/unit/test_ratelimit.py` | ADR-0004 |
 | FR-18 | `sync/scheduler.py` | `tests/unit/test_scheduler.py` | ADR-0004 |
 | FR-19 | `core/logging.py` | — | README |

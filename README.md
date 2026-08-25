@@ -21,6 +21,8 @@ The service retrieves 10-minute observation timeseries (temperature, atmospheric
 - [Quickstart (< 3 minutes)](#quickstart--3-minutes)
   - [Option A: Docker Compose (Recommended)](#option-a-docker-compose-recommended)
   - [Option B: Local Development](#option-b-local-development)
+- [Data Availability & Campaign Season](#data-availability--campaign-season)
+- [Troubleshooting](#troubleshooting)
 - [Time Zone & Daylight Saving Time (DST) Deep Dive](#time-zone--daylight-saving-time-dst-deep-dive)
 - [API Reference](#api-reference)
 - [Data Persistence & Source Protection (Part 2)](#data-persistence--source-protection-part-2)
@@ -39,7 +41,7 @@ The service retrieves 10-minute observation timeseries (temperature, atmospheric
   - Time aggregation engine (`none`, `hourly`, `daily`, `monthly`) computed in the station's time zone (`UTC`) via `pandas.resample` behind a domain protocol.
   - Zero to three metric filters (`temperature`, `pressure`, `speed`), auto-expanding to all when omitted.
   - Output datetimes rendered strictly in **Europe/Madrid** with explicit UTC offset (`+01:00` CET in winter, `+02:00` CEST in summer), preserving monotonicity across DST shifts.
-  - CSV streaming via `format=csv` (`Content-Disposition: attachment`).
+   - CSV download via `format=csv` (`Content-Disposition: attachment`).
 
 - **Part 2 — Trader Scale & Source Protection**:
   - **SQLite with WAL mode** (`sqlite+aiosqlite`), `busy_timeout=5000ms`, `foreign_keys=ON`, and natural composite primary key `(station_id, datetime_utc)` with indexed lookup.
@@ -182,6 +184,40 @@ Visit [http://localhost:5173](http://localhost:5173) in your browser.
 
 ---
 
+## Data Availability & Campaign Season
+
+The two Antarctic stations are **manned only during the austral summer campaign
+(roughly November–March)**. AEMET publishes almost no observations outside
+that window, so a query for a mid-winter range (e.g. June–August) returning an
+**empty dataset is correct behaviour, not a bug**. The service caches empty
+windows too, so repeated "no data" queries never re-hit AEMET.
+
+When trying the API for the first time, prefer a known-active range, for
+example:
+
+```bash
+curl "http://localhost:8000/api/v1/observations?station=juan_carlos_i&start=2024-01-10T00:00:00&end=2024-01-11T00:00:00"
+```
+
+The frontend's date picker offers one-click *campaign season* presets
+(All Year / Summer / Winter campaign) for exactly this reason.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `503` with `"Service not configured"` | `AEMET_API_KEY` missing at startup | Set it in `.env` (or the Docker env file) and restart the service. |
+| `503` with `"Upstream configuration error"` | AEMET rejected the API key | Get a key with a **personal** email address (corporate domains are blocked by AEMET). |
+| Empty `data` for a recent range | Austral winter — the station is unmanned | Query a campaign-season range (see above); this is cached as absence. |
+| Query takes a long time the first time | Cold cache — the window must be fetched from AEMET (rate-limited at ~0.5 req/s) | Wait; subsequent queries for the same window are sub-millisecond cache hits. |
+| `422` validation errors | Wrong datetime format / bad station / inverted range | The error envelope lists the expected format (`YYYY-MM-DDTHH:MM:SS`, naive; use `tz` to qualify). |
+| Frontend on :5173 can't reach the API | Backend not running / CORS origin mismatch | Start the backend on :8000 first; check `CORS_ORIGINS` if using a non-standard origin. |
+| Ports already in use | Another process holds :8000/:3000 | Stop it, or run with different ports and update `CORS_ORIGINS` / the Vite proxy accordingly. |
+
+---
+
 ## Time Zone & Daylight Saving Time (DST) Deep Dive
 
 Handling timezones correctly is one of the most critical aspects of this system:
@@ -246,7 +282,7 @@ Primary endpoint to query 10-minute timeseries or aggregated weather metrics.
 | `aggregation` | enum | No | `none` | Aggregation mode: `none`, `hourly`, `daily`, `monthly`. |
 | `types` | string | No | `[]` (all) | Repeatable metric filter: `temperature`, `pressure`, `speed`. |
 | `format` | enum | No | `json` | Output format: `json` or `csv`. |
-| `limit` | integer | No | `10000` | Pagination limit ($1 \le \text{limit} \le 50000$). |
+| `limit` | integer | No | `100000` | Pagination limit ($1 \le \text{limit} \le 100000$). |
 | `offset` | integer | No | `0` | Pagination offset. |
 
 #### Example Request
@@ -274,7 +310,7 @@ curl -X GET "http://localhost:8000/api/v1/observations?station=juan_carlos_i&sta
       "temperature"
     ],
     "count": 24,
-    "limit": 10000,
+    "limit": 100000,
     "offset": 0,
     "malformed_source_records": 0,
     "cache": {
@@ -457,24 +493,26 @@ The exploration SPA is located in `frontend/` and provides a calibrated scientif
 
 The project maintains comprehensive test coverage across both Python and TypeScript codebases.
 
-### Backend Test Matrix (120 Tests, 90% Coverage)
+### Backend Test Matrix (126 Tests, 90% Coverage)
 
 | Test Suite | Purpose | Tests |
 |---|---|---|
-| [`test_aggregation.py`](backend/tests/unit/test_aggregation.py) | Unit tests for hourly, daily, monthly bucketing & sample counts | 10 |
+| [`test_aggregation.py`](backend/tests/unit/test_aggregation.py) | Unit tests for hourly, daily, monthly bucketing & sample counts | 11 |
 | [`test_dst.py`](backend/tests/unit/test_dst.py) | Spring-forward gap, fall-back overlap, Madrid CET/CEST offset rendering | 15 |
-| [`test_client.py`](backend/tests/unit/test_client.py) | AEMET 2-step HATEOAS client, retry backoff, error envelope handling | 10 |
+| [`test_client.py`](backend/tests/unit/test_client.py) | AEMET 2-step HATEOAS client, retry backoff, error envelope handling | 11 |
 | [`test_parser.py`](backend/tests/unit/test_parser.py) | JSON payload parser, NaN/null coercion, malformed record tracking | 18 |
 | [`test_parser_fixture.py`](backend/tests/unit/test_parser_fixture.py) | Real AEMET Antarctic payload fixture verification (8000+ lines) | 3 |
 | [`test_ratelimit.py`](backend/tests/unit/test_ratelimit.py) | Token-bucket rate limiter burst and rate enforcement | 5 |
-| [`test_repository.py`](backend/tests/unit/test_repository.py) | SQLite transactions, idempotent upserts, window coverage checking | 9 |
-| [`test_sync_service.py`](backend/tests/unit/test_sync_service.py) | Cache-first read paths, single-flight locking, staleness TTLs | 9 |
-| [`test_api.py`](backend/tests/integration/test_api.py) | Observations API integration, validation 422s, CSV streaming, headers | 18 |
+| [`test_repository.py`](backend/tests/unit/test_repository.py) | SQLite transactions, idempotent upserts, sync-window upsert dedupe, coverage checking | 10 |
+| [`test_sync_service.py`](backend/tests/unit/test_sync_service.py) | Cache-first read paths, single-flight locking, staleness TTLs, malformed-counter propagation | 10 |
+| [`test_logbuffer.py`](backend/tests/unit/test_logbuffer.py) | In-memory ring buffer: level filtering, capacity eviction, snapshots | 6 |
+| [`test_migrations.py`](backend/tests/unit/test_migrations.py) | Alembic runner: fresh DB, legacy-volume adoption (stamp + upgrade), idempotent re-runs | 3 |
+| [`test_api.py`](backend/tests/integration/test_api.py) | Observations API integration, validation 422s, CSV download, malformed reporting, headers | 19 |
 | [`test_summary_admin.py`](backend/tests/integration/test_summary_admin.py) | Stations catalogue, summary endpoint, admin sync POST endpoint, log tail | 7 |
 | [`test_stream.py`](backend/tests/integration/test_stream.py) | SSE streaming: ordered progress events, live preview rows, done ≡ /observations | 5 |
 | [`test_health.py`](backend/tests/unit/test_health.py) | Liveness (`/healthz`) and Readiness (`/readyz`) probes | 3 |
 
-### Frontend Test Matrix (30 Tests across 8 Suites)
+### Frontend Test Matrix (31 Tests across 8 Suites)
 
 | Test Suite | Purpose | Tests |
 |---|---|---|
@@ -482,10 +520,10 @@ The project maintains comprehensive test coverage across both Python and TypeScr
 | [`client.test.ts`](frontend/src/api/client.test.ts) | Canonical query string generation, type filtering, CSV path builder | 3 |
 | [`useObservationsStream.test.tsx`](frontend/src/pages/useObservationsStream.test.tsx) | SSE consumption: progress/data/done ordering, short-window fallback, real cancellation, error surfacing | 4 |
 | [`PolarMap.test.tsx`](frontend/src/components/PolarMap.test.tsx) | Real-coordinate projection verification, orientation, station selection | 3 |
-| [`AnalysisToolbar.test.tsx`](frontend/src/components/AnalysisToolbar.test.tsx) | Station modules, date range picker wiring, channel chips, fetch dispatching | 2 |
-| [`TelemetrySummaryStrip.test.tsx`](frontend/src/components/TelemetrySummaryStrip.test.tsx) | Stat pills, cache HIT/MISS state, traceability disclosure, malformed warnings | 2 |
+| [`AnalysisToolbar.test.tsx`](frontend/src/components/AnalysisToolbar.test.tsx) | Station modules, date range picker wiring, channel chips, fetch dispatching | 5 |
+| [`TelemetrySummaryStrip.test.tsx`](frontend/src/components/TelemetrySummaryStrip.test.tsx) | Stat pills, cache HIT/MISS state, traceability disclosure, malformed warnings | 1 |
 | [`DataTable.test.tsx`](frontend/src/components/DataTable.test.tsx) | Split Date and Time column rendering, tabular figures, unit labels | 2 |
-| [`ExplorerPage.test.tsx`](frontend/src/pages/ExplorerPage.test.tsx) | Full page integration: arming query, chart + table rendering, error alerts | 3 |
+| [`ExplorerPage.test.tsx`](frontend/src/pages/ExplorerPage.test.tsx) | Full page integration: arming query, chart + table rendering, error alerts | 2 |
 
 ### Running Quality Gates
 
@@ -548,5 +586,5 @@ All settings are configured via environment variables or a `.env` file (see [`.e
 In full alignment with the recruiter instructions (*"Puedes apoyarte en IA (lo promovemos) para que te ayude en su desarrollo. Justifica toda decisión y documenta muy bien el proyecto"*):
 
 - **AI Pair Programming**: AI coding tools were utilized to accelerate boilerplate generation, explore AEMET OpenData response schemas, implement comprehensive timezone edge-case fixtures, and format documentation.
-- **Architectural Ownership**: All core architectural decisions—such as opting for FastAPI and React/TS, implementing SQLite WAL with single-flight stampede protection, isolating domain aggregation from HTTP layers, and enforcing explicit Europe/Madrid offset rendering—were deliberately designed, reasoned, and documented across 7 formal Architecture Decision Records (ADRs).
-- **Quality Assurance**: Every line of code, test case, migration, and configuration is covered by rigorous automated tests (104 backend tests with 89% coverage and 12 frontend component tests), strict static analysis (`ruff`, `mypy --strict`, `eslint`, `tsc`), and reproducible containerization.
+- **Architectural Ownership**: All core architectural decisions—such as opting for FastAPI and React/TS, implementing SQLite WAL with single-flight stampede protection, isolating domain aggregation from HTTP layers, and enforcing explicit Europe/Madrid offset rendering—were deliberately designed, reasoned, and documented across eight formal Architecture Decision Records (ADRs).
+- **Quality Assurance**: Every line of code, test case, migration, and configuration is covered by rigorous automated tests (126 backend tests with 90% coverage and 31 frontend component tests), strict static analysis (`ruff`, `mypy --strict`, `eslint`, `tsc`), and reproducible containerization.

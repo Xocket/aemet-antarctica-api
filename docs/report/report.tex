@@ -17,6 +17,7 @@
 
 \definecolor{accent}{HTML}{0E7490}
 \hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent}
+\emergencystretch=3em
 \titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.6em}{}
 \titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
 
@@ -87,10 +88,10 @@ consumers, plus a convenience frontend.
         operational log tail through \texttt{GET /api/v1/admin/logs}
         (JSON/CSV download).
   \item \textbf{Part 2½ (beyond the brief):} an SSE streaming query
-        endpoint (\texttt{/observations/stream}) that fetches wide windows
-        chunk by chunk while emitting progress events (days fetched / total,
-        rolling ETA) and live raw-row previews --- turning minutes of blind
-        waiting into a responsive progress experience (ADR-0008).
+        endpoint (\texttt{/observations/\allowbreak stream}) that fetches wide
+        windows chunk by chunk while emitting progress events (days fetched /
+        total, rolling ETA) and live raw-row previews --- turning minutes of
+        blind waiting into a responsive progress experience (ADR-0008).
   \item \textbf{Part 3:} a React + TypeScript (strict) scientific explorer:
         small-multiples charts with synchronised cursors and per-metric
         domains, a sortable paginated table, a wind-energy feasibility panel
@@ -99,7 +100,7 @@ consumers, plus a convenience frontend.
         projection, light/dark themes, an IANA timezone combobox, campaign-
         preset date range picker, CSV download split-button, cache status
         strip and an operations log panel.
-  \item \textbf{Engineering:} 120 backend tests + 30 frontend tests, mypy
+  \item \textbf{Engineering:} 126 backend tests + 31 frontend tests, mypy
         strict, ruff, GitHub Actions CI, Docker Compose, Alembic migrations,
         eight Architecture Decision Records (ADRs) and a full requirements
         traceability matrix (\texttt{docs/REQUIREMENTS.md}).
@@ -121,11 +122,16 @@ in \texttt{docs/REQUIREMENTS.md}, together with an ambiguity register
 (AMB-1\,\dots\,AMB-8) recording how each unclear point was interpreted and
 why. The condensed traceability matrix:
 
-\begin{longtable}{@{}p{0.75cm}p{5.2cm}p{4.4cm}p{4.2cm}@{}}
+\begingroup
+\small
+\begin{longtable}{@{}p{1.1cm}p{4.8cm}p{4.2cm}p{4.2cm}@{}}
 \toprule
-\textbf{Req} & \textbf{Requirement (abridged)} & \textbf{Implementation} & \textbf{Verification} \\
+\textbf{Req} & \textbf{Requirement (abridged)} &
+\textbf{Implementation} & \textbf{Verification} \\
 \midrule
 \endhead
+\bottomrule
+\endfoot
 FR-1 & FastAPI or Flask web service & \texttt{app/main.py} (FastAPI) & ADR-0001 \\
 FR-2 & AEMET endpoint usage, two-step HATEOAS & \texttt{app/aemet/client.py} & \texttt{test\_client.py} (respx) \\
 FR-3 & API key via environment & \texttt{core/config.py} (SecretStr) & \texttt{test\_api.py} (503 w/o key) \\
@@ -136,8 +142,8 @@ FR-7 & Aggregation none/hourly/daily/monthly, station tz & \texttt{domain/aggreg
 FR-8 & 0--3 data types, 0 = all & \texttt{api/v1/schemas.py} & \texttt{test\_api.py} \\
 FR-9 & Field mapping (nombre/fhora/temp/pres/vel) & \texttt{aemet/parser.py} & \texttt{test\_parser*.py} + live fixture \\
 FR-10 & Output CET/CEST with offset & \texttt{domain/timezones.py} & \texttt{test\_dst.py} \\
-FR-11 & DST behaviour confirmed & \texttt{tests/unit/test\_dst.py} & 12 dedicated tests \\
-FR-12 & Appropriate tests & \texttt{tests/} (109 total) & CI \\
+FR-11 & DST behaviour confirmed & \texttt{tests/unit/test\_dst.py} & 15 dedicated tests \\
+FR-12 & Appropriate tests & \texttt{tests/} (126 total) & CI \\
 FR-13 & Git repository & public GitHub repo & commit history \\
 FR-14 & SQLite, DB best practices & \texttt{app/db/} + Alembic & \texttt{test\_repository.py} \\
 FR-15 & Cache to avoid source overload & \texttt{sync/service.py} & \texttt{test\_sync\_service.py} \\
@@ -148,8 +154,8 @@ FR-19 & Proper logging & \texttt{core/logging.py} + request IDs & manual + logs 
 FR-20 & Frontend table + chart & \texttt{frontend/} & vitest + RTL \\
 FR-21 & Supporting endpoints & stations/summary/admin & \texttt{test\_summary\_admin.py} \\
 FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
-\bottomrule
 \end{longtable}
+\endgroup
 
 \subsection{Interpretation decisions worth highlighting}
 
@@ -178,30 +184,10 @@ FR-22 & TypeScript usage & TS strict everywhere & \texttt{npm run build} \\
 %----------------------------------------------------------------------
 \section{Architecture}
 
-\begin{lstlisting}
-              +---------------------------+        +---------------------+
-  browser --> |  nginx / Vite dev proxy   | -----> |  FastAPI (uvicorn)  |
-              +---------------------------+        +----------+----------+
-                                                   GET /api/v1/...
-                                          +--------------------+---------+
-                                          v          v                    v
-                                  +-----------+ +----------+     +--------------+
-                                  | api/v1    | | sync     |     | aemet client |
-                                  | routes    | | service  |     | (HATEOAS +   |
-                                          |   | cache-   |     |  retries)    |
-                                          |   | first    |     +--------------+
-                                          v   +----+-----+            |
-                                  +-----------+      |                v
-                                  | domain    |<-----+         AEMET OpenData
-                                  | tz/agg    |                   (live)
-                                  +-----------+
-                                          |
-                                  +-----------+
-                                  | SQLite    |  WAL, upserts, TTL, single-flight
-                                  +-----------+
-\end{lstlisting}
-
-The layering is deliberately boring and testable:
+\texttt{browser $\to$ nginx/Vite proxy $\to$ FastAPI (uvicorn) $\to$ routes
+$\to$ cache-first service $\to$ \{SQLite, AEMET client\}} --- a rendered
+Mermaid diagram of the full topology lives in the README. The layering is
+deliberately boring and testable:
 
 \begin{itemize}[nosep]
   \item \textbf{api/} --- HTTP shell: validation, envelope, error model.
@@ -232,10 +218,10 @@ naive "2026-02-10T00:00:00" + tz="Europe/Madrid"
 
 \textbf{DST evidence} (\texttt{tests/unit/test\_dst.py}):
 \begin{itemize}[nosep]
-  \item \emph{Spring forward} (2026-03-29): instants before/after the switch
+  \item \emph{Spring forward} (2024-03-31): instants before/after the switch
         render as \texttt{01:59+01:00} and \texttt{03:01+02:00}; the wall
         hour 02:xx never appears.
-  \item \emph{Fall back} (2026-10-25): the two 02:30 instants render as
+  \item \emph{Fall back} (2024-10-27): the two 02:30 instants render as
         \texttt{02:30+02:00} and \texttt{02:30+01:00} --- the offset
         disambiguates the repeated hour, exactly what the challenge asks to
         confirm.
@@ -301,8 +287,9 @@ criterion.
 
 \textbf{SSE streaming queries (ADR-0008).} A one-year query means twelve
 sequential upstream round-trips through the rate limiter. Instead of a blind
-spinner, \texttt{GET /api/v1/observations/stream} fetches the window chunk
-by chunk through the ordinary cache-first path and emits Server-Sent Events:
+spinner, \texttt{GET /api/v1/observations/\allowbreak stream} fetches the
+window chunk by chunk through the ordinary cache-first path and emits
+Server-Sent Events:
 \texttt{progress} (days done / total, rolling ETA, records so far),
 \texttt{data} (raw preview rows, only for raw aggregation), and \texttt{done}
 --- the canonical response computed over the complete series, byte-equivalent
@@ -322,35 +309,37 @@ reporting ``query X failed at 10:42'' is answerable from the browser in
 seconds via the echoed request id.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
-small-multiples timeseries (synchronised cursors, per-metric domains,
-MIN/MEAN/MAX pills), a combined multi-axis overlay mode, a wind-energy
-feasibility panel computing mean power density $\mathrm{E}[0.5\,\rho v^3]$
-with air density derived from \emph{measured} pressure and temperature, a
-geographic station map rendered from real Natural Earth 10m shorelines under
-a 5$\times$-zoomed polar stereographic projection with DMS coordinate read-outs,
-light/dark themes, an IANA timezone combobox, a temporal aggregation combobox,
-a 42-slot fixed geometry campaign-preset date range picker, and dynamic
-precision/separator switches --- all TypeScript strict, all wired to the same
-versioned API.
+small-multiples timeseries with synchronised cursors and per-metric domains,
+a combined multi-axis overlay, a wind-energy feasibility panel computing mean
+power density $\mathrm{E}[0.5\,\rho v^3]$ with air density derived from
+\emph{measured} pressure and temperature, a geographic station map rendered
+from real Natural Earth 10m shorelines under a polar stereographic projection,
+light/dark themes, an IANA timezone combobox, campaign-preset date ranges and
+an operations log panel --- all TypeScript strict, all wired to the same
+versioned API (details in \S1 and the README).
 
 %----------------------------------------------------------------------
 \section{Testing strategy}
 
 \begin{itemize}[nosep]
-  \item \textbf{Backend Unit} (90 tests): parser incl.\ live-fixture shapes and
+  \item \textbf{Backend Unit} (95 tests): parser incl.\ live-fixture shapes and
         \texttt{"NaN"} handling; the timezone/DST engine; aggregation
         (bucket boundaries, partial buckets, null-safe means, station-zone
         attribution); token bucket (deterministic fake clock + recorded
         sleeps); client (two-step flow, 401/404/429/timeout paths, 8-attempt
-        resilience with Retry-After); repository (round-trip, upsert idempotence,
-        window coverage, purge) against a temp SQLite file; service (TTL expiry
-        with a fake clock, absence caching, single-flight).
-  \item \textbf{Backend Integration} (30 tests): full ASGI stack with mocked
+        resilience with Retry-After); repository (round-trip, upsert
+        idempotence, sync-window upsert dedupe, window coverage, purge)
+        against a temp SQLite file; service (TTL expiry with a fake clock,
+        absence caching, single-flight, malformed-counter propagation); the
+        migration runner (fresh database, legacy-volume stamp-and-upgrade,
+        idempotent re-runs).
+  \item \textbf{Backend Integration} (31 tests): full ASGI stack with mocked
         upstream --- happy paths, validation matrix (bad datetime, offset-in-input,
         bad tz, unknown station, inverted range, span guard), envelope shape,
-        CSV, request-ID echo, 503-when-unconfigured, summary/stations/admin,
-        and the SSE streaming contract (ordered progress events, live
-        incremental preview rows, done $\equiv$ /observations equivalence).
+        malformed-record reporting, CSV, request-ID echo, 503-when-unconfigured,
+        summary/stations/admin, and the SSE streaming contract (ordered
+        progress events, live incremental preview rows, done $\equiv$
+        /observations equivalence).
   \item \textbf{Frontend Vitest} (31 tests): query-string building (types/tz/format rules),
         SSE hook consumption (progress/data/done ordering, short-window
         fallback, cancellation, error surfacing), real-coordinate projection
@@ -361,7 +350,7 @@ versioned API.
         development and recorded the committed fixture.
 \end{itemize}
 
-Coverage: 90\% backend (120/120 tests passing; strict mypy clean; ruff clean; both enforced in CI
+Coverage: 90\% backend (126/126 tests passing; strict mypy clean; ruff clean; both enforced in CI
 alongside the frontend lint/test/build and Docker image builds).
 
 %----------------------------------------------------------------------
@@ -369,11 +358,16 @@ alongside the frontend lint/test/build and Docker image builds).
 
 Summarised here; full reasoning in \texttt{docs/adr/}.
 
-\begin{longtable}{@{}p{4.6cm}p{5.4cm}p{5.4cm}@{}}
+\begingroup
+\small
+\begin{longtable}{@{}p{3.6cm}p{5.2cm}p{5.2cm}@{}}
 \toprule
-\textbf{Decision} & \textbf{Rationale} & \textbf{Rejected alternative} \\
+\textbf{Decision} & \textbf{Rationale} &
+\textbf{Rejected alternative} \\
 \midrule
 \endhead
+\bottomrule
+\endfoot
 FastAPI (Python) & Role and challenge are Python-native; async, Pydantic
 422 semantics, auto-OpenAPI & Node.js (offered by email) --- would hide the
 very skill under evaluation \\
@@ -391,8 +385,8 @@ Query-string API (not path datetimes) & Readable, cacheable URLs; optional
 params stay optional & Mirroring AEMET's path-datetime layout \\
 Envelope with \texttt{meta.cache} + request IDs & Consumer-visible
 cache state; failures debuggable from a screenshot & bare row arrays \\
-\bottomrule
 \end{longtable}
+\endgroup
 
 %----------------------------------------------------------------------
 \section{Known limitations and future work}

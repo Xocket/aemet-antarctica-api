@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-from logging.config import fileConfig
 
 from alembic import context
 from app.core.config import get_settings
@@ -15,8 +14,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 config = context.config
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Note: no logging.config.fileConfig here. The application owns logging
+# (app.core.logging.setup_logging); alembic's fileConfig would disable
+# every existing logger and replace the root handlers mid-startup.
 
 target_metadata = Base.metadata
 

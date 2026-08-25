@@ -3744,3 +3744,28 @@ body {
   font-size: 11px;
   padding: 2px 8px;
 }
+
+/* Settings drawer FAQ */
+.faq-item {
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 7px 0;
+}
+.faq-item:first-of-type {
+  border-top: none;
+}
+.faq-item summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  list-style-position: inside;
+}
+.faq-item summary:hover {
+  color: var(--color-accent);
+}
+.faq-item p {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}

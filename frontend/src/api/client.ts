@@ -196,20 +196,6 @@ export async function fetchServiceLogsCsv(
   return response.blob();
 }
 
-export interface CacheStats {
-  station_id: string;
-  slug: string | null;
-  label: string | null;
-  days: number;
-  records: number;
-  windows: number;
-}
-
-export async function fetchCacheStats(token?: string): Promise<CacheStats[]> {
-  const body = await getJson<{ stations: CacheStats[] }>(`${BASE}/admin/stats`, undefined, token);
-  return body.stations;
-}
-
 export async function clearCache(
   token: string,
   station?: string,

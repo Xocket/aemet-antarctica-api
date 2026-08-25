@@ -32,7 +32,7 @@ export function ExplorerPage() {
       station: settings.defaultStation || "juan_carlos_i",
       start: "2026-01-01T00:00:00",
       end: "2026-12-31T23:59:59",
-      tz: "UTC",
+      tz: "Europe/Madrid",
       aggregation: settings.defaultAggregation || "hourly",
       types: ["temperature", "pressure", "speed"],
     }),

@@ -11,6 +11,9 @@ export interface Station {
   status?: {
     last_sync_utc: string | null;
     last_window_utc?: [string, string] | null;
+    cached_days?: number;
+    cached_records?: number;
+    cache_windows?: number;
   } | null;
 }
 

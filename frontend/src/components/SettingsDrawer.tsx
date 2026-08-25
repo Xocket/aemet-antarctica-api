@@ -223,21 +223,65 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
           {/* Operations: service log tail (R4) */}
           <LogsPanel active={isOpen} />
 
-          {/* Product Guide & Technical Documentation */}
+          {/* Stations and FAQ */}
           <section className="setting-group drawer-docs-section">
-            <label className="setting-label">Product Guide &amp; Technical Metadata</label>
+            <label className="setting-label">Stations</label>
             <div className="drawer-docs-card">
-              <p className="docs-paragraph">
-                <strong>AEMET Antarctica Telemetry Portal</strong> provides official meteorological observation feeds from Spain&apos;s polar research stations in the South Shetland archipelago:
-              </p>
               <ul className="docs-list">
-                <li><strong>BAE Juan Carlos I (89064)</strong>: Livingston Island (62°39′46″ S, 60°23′17″ W) · Elevation 12m.</li>
-                <li><strong>BAE Gabriel de Castilla (89070)</strong>: Deception Island (62°58′40″ S, 60°40′30″ W) · Elevation 15m.</li>
+                <li>
+                  <strong>BAE Juan Carlos I (89064):</strong> Livingston Island, elevation
+                  12 m
+                </li>
+                <li>
+                  <strong>BAE Gabriel de Castilla (89070):</strong> Deception Island,
+                  elevation 15 m
+                </li>
               </ul>
-              <div className="docs-shortcuts">
-                <span className="shortcut-tag"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> Fetch Data</span>
-                <span className="shortcut-tag"><kbd>Esc</kbd> Close Modals</span>
-              </div>
+            </div>
+          </section>
+
+          <section className="setting-group drawer-docs-section">
+            <label className="setting-label">FAQ</label>
+            <div className="drawer-docs-card">
+              <details className="faq-item">
+                <summary>Why is the average different between raw, hourly and daily?</summary>
+                <p>
+                  With complete data they match. When samples are missing, hourly buckets
+                  weigh each hour equally, while the daily average weighs each sample
+                  equally. A partial hour makes the results differ slightly.
+                </p>
+              </details>
+              <details className="faq-item">
+                <summary>Why are some years empty?</summary>
+                <p>
+                  The stations run only in the austral summer, about November to March.
+                  Some years have data all year, most do not. An empty winter window is
+                  normal.
+                </p>
+              </details>
+              <details className="faq-item">
+                <summary>What does the timezone selector do?</summary>
+                <p>
+                  It sets the timezone of the times you type in the window fields. The
+                  results always come in Europe/Madrid time with the summer or winter
+                  offset.
+                </p>
+              </details>
+              <details className="faq-item">
+                <summary>What is the admin token for?</summary>
+                <p>
+                  The log tail and the cache clear are operator tools. The token is the
+                  ADMIN_SYNC_TOKEN from the backend .env. Cache stats are visible to
+                  everyone, clearing the cache needs the token.
+                </p>
+              </details>
+              <details className="faq-item">
+                <summary>Where does the data come from?</summary>
+                <p>
+                  AEMET OpenData, the Spanish state weather agency, for the two Spanish
+                  Antarctic stations.
+                </p>
+              </details>
             </div>
           </section>
         </div>

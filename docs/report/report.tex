@@ -14,10 +14,13 @@
 \usepackage{titlesec}
 \usepackage{fancyhdr}
 \usepackage{listings}
+\usepackage{fontawesome5}
 
 \definecolor{accent}{HTML}{0E7490}
-\hypersetup{colorlinks=true, linkcolor=accent, urlcolor=accent}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=accent}
 \emergencystretch=3em
+\setlength{\parskip}{0.4em}
+\setlist{itemsep=0.35em, topsep=0.3em}
 \titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.6em}{}
 \titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
 
@@ -45,22 +48,115 @@
 \begin{titlepage}
 \centering
 \vspace*{3cm}
-{\color{accent}\rule{\linewidth}{1pt}}\\[0.8cm]
 {\Huge\bfseries AEMET Antarctica\\[0.3cm] Data Service\par}
-\vspace{0.5cm}
+\vspace{0.8cm}
 {\Large Technical Report \& Design Justification\par}
-{\color{accent}\rule{\linewidth}{1pt}}\\[1.5cm]
+\vspace{1.5cm}
 {\large Solution to the GS Inima Development Challenge --- Python Web API\par}
-\vspace{1.2cm}
+\vspace{2.5cm}
 {\large Daniel Bostan\par}
-\vspace{0.3cm}
-{\normalsize daniel.bostan@proton.me ~~·~~ github.com/Xocket\par}
+\vspace{1.2cm}
+{\normalsize \faEnvelope\ daniel.bostan@proton.me \qquad \faGithub\
+\href{https://github.com/Xocket/aemet-antarctica-api}{github.com/Xocket/aemet-antarctica-api}\par}
 \vfill
 {\normalsize August 2026 \par}
 \end{titlepage}
 
 \tableofcontents
 \newpage
+
+%----------------------------------------------------------------------
+\section{AI-assisted development and engineering method}
+
+The recruiter brief explicitly encourages AI support (\emph{``Puedes
+apoyarte en IA (lo promovemos) para que te ayude en su desarrollo.
+Justifica toda decisión y documenta muy bien el proyecto''}). This section
+therefore records, with full transparency, which assistants were used,
+what each one did, and where human judgement remained the deciding factor.
+
+\subsection{The tool chain}
+
+The project took roughly two working days. Because the work moved fast,
+the assistant stack evolved with it:
+
+\begin{itemize}
+  \item \textbf{Architecture and roadmap analysis} --- GPT Sol 5.6 (max).
+        The first step of the project. The assistant produced the initial
+        decomposition of the challenge into modules, the roadmap for the
+        three parts, and the risk list: DST semantics, upstream protection,
+        and test strategy.
+  \item \textbf{Initial code implementation} --- GPT Luna (high). The first
+        pass of the core services: configuration, schemas, the AEMET client
+        skeleton, and the first endpoint structure.
+  \item \textbf{Architecture iteration} --- GLM 5.3, through the local
+        OpenCode harness. When the hosted assistants ran out of tokens, the
+        workflow moved to a local harness. GLM 5.3 iterated on the
+        architectural decisions and their trade-offs (see below).
+  \item \textbf{Frontend development} --- Gemini 3.7 Flash (max). The
+        exploration UI was developed largely from \emph{image mockups}: the
+        assistant translated visual designs into React components, design
+        tokens and CSS, mockup by mockup.
+  \item \textbf{Remaining code and iteration} --- DeepSeek V4 0731 (max),
+        through OpenCode. The rest of the backend and frontend code, plus
+        the long iteration loop: implementation, test-failure feedback,
+        refactor, repeat.
+  \item \textbf{Final security and quality pass} --- GPT Sol 5.6 (high),
+        through OpenCode. A last review dedicated to security leaks, bugs
+        and operational risks: secrets handling, error envelopes,
+        concurrency paths, and the Docker surface.
+\end{itemize}
+
+\subsection{What the AI iterated on}
+
+The most valuable part of the collaboration was not code generation but
+\emph{design iteration}. For every architectural decision, the assistants
+produced alternatives with their pros, cons and implementation cost ---
+and the final choice was made against two principles:
+
+\begin{itemize}
+  \item \textbf{SOLID} --- one responsibility per module, interfaces
+        (Protocols) at every boundary, concrete implementations at the
+        edges only.
+  \item \textbf{KISS} --- the simplest design that answers the
+        requirement; no speculative layers.
+\end{itemize}
+
+The result is a codebase that is deliberately easy to refactor, maintain
+and expand: swapping the upstream client, the storage engine or the
+aggregation library touches exactly one module each, and every such seam
+is pinned by tests.
+
+\subsection{What AI was best at}
+
+The clearest strength was \textbf{mass test coverage}. Given a function's
+contract, the assistants produced exhaustive edge-case suites --- the DST
+transition matrix, the malformed-record corpus, the retry/backoff state
+machine, the eight-way concurrency test --- far faster than a human could.
+The author's role was to define \emph{what} to test; the assistants
+produced the cases, which were then reviewed one by one.
+
+\subsection{What stayed human}
+
+Some parts were deliberately kept human, not because AI cannot draft
+them, but because accountability matters:
+
+\begin{itemize}
+  \item \textbf{Final architecture decisions.} Every choice in the ADRs
+        was reviewed and signed off by the author, including the rejected
+        alternatives.
+  \item \textbf{Verification.} Test suites, mypy, ruff and CI --- the
+        gates were run by the author; a green gate was never assumed.
+  \item \textbf{The narrative of this report.} The trade-offs are
+        explained by the author, in the author's words.
+\end{itemize}
+
+\subsection{Guardrails}
+
+AI output was treated as a draft. Four mechanical gates ran on every
+change: mypy (strict), ruff, the full pytest suite (126 tests, 90\%
+coverage) and the frontend lint/test/build. These gates, not trust in the
+assistant, are what made the result dependable --- and they are the same
+gates CI enforces on every push.
 
 %----------------------------------------------------------------------
 \section{Executive summary}
@@ -71,7 +167,7 @@ AEMET OpenData Antarctica observations, hardened for thousands of internal
 consumers, plus a convenience frontend.
 
 \textbf{What was delivered.}
-\begin{itemize}[nosep]
+\begin{itemize}
   \item \textbf{Part 1:} a FastAPI service exposing the two Antarctic
         meteorological stations with strict validation, naive-datetime inputs
         qualified by a caller time zone (IANA or fixed offset), time
@@ -109,9 +205,8 @@ consumers, plus a convenience frontend.
 \textbf{How long it took.} Roughly two working days, developed as an
 AI-assisted pair-programming exercise --- a workflow the challenge brief
 explicitly encourages. All architectural decisions, their trade-offs and the
-test design are the author's; the transparency is deliberate and is itself
-part of the submission (the role is, in part, about adopting AI tooling
-responsibly).
+test design are the author's. The full tool chain and method are described
+in Section 1.
 
 %----------------------------------------------------------------------
 \section{Requirements analysis and traceability}
@@ -189,7 +284,7 @@ $\to$ cache-first service $\to$ \{SQLite, AEMET client\}} --- a rendered
 Mermaid diagram of the full topology lives in the README. The layering is
 deliberately boring and testable:
 
-\begin{itemize}[nosep]
+\begin{itemize}
   \item \textbf{api/} --- HTTP shell: validation, envelope, error model.
         No business logic.
   \item \textbf{domain/} --- pure functions: time zones, aggregation,
@@ -217,7 +312,7 @@ naive "2026-02-10T00:00:00" + tz="Europe/Madrid"
 \end{lstlisting}
 
 \textbf{DST evidence} (\texttt{tests/unit/test\_dst.py}):
-\begin{itemize}[nosep]
+\begin{itemize}
   \item \emph{Spring forward} (2024-03-31): instants before/after the switch
         render as \texttt{01:59+01:00} and \texttt{03:01+02:00}; the wall
         hour 02:xx never appears.
@@ -309,19 +404,22 @@ reporting ``query X failed at 10:42'' is answerable from the browser in
 seconds via the echoed request id.
 
 \textbf{Frontend enrichment.} The explorer grew well beyond a filter form:
-small-multiples timeseries with synchronised cursors and per-metric domains,
-a combined multi-axis overlay, a wind-energy feasibility panel computing mean
-power density $\mathrm{E}[0.5\,\rho v^3]$ with air density derived from
-\emph{measured} pressure and temperature, a geographic station map rendered
-from real Natural Earth 10m shorelines under a polar stereographic projection,
-light/dark themes, an IANA timezone combobox, campaign-preset date ranges and
-an operations log panel --- all TypeScript strict, all wired to the same
-versioned API (details in \S1 and the README).
+small-multiples timeseries with synchronised cursors, per-metric MIN/AVG/MAX
+pills and per-metric dynamic domains; a combined multi-axis overlay mode; a
+wind-energy feasibility panel computing mean power density
+$\mathrm{E}[0.5\,\rho v^3]$ with air density derived from \emph{measured}
+pressure and temperature; a geographic station map rendered from real
+Natural Earth 10m shorelines under a 5$\times$-zoomed polar stereographic
+projection with DMS coordinate read-outs; light/dark themes; an IANA
+timezone combobox; a temporal aggregation combobox; a 42-slot fixed
+geometry campaign-preset date range picker; dynamic precision and decimal
+separator switches; and an operations log panel --- all TypeScript strict,
+all wired to the same versioned API.
 
 %----------------------------------------------------------------------
 \section{Testing strategy}
 
-\begin{itemize}[nosep]
+\begin{itemize}
   \item \textbf{Backend Unit} (95 tests): parser incl.\ live-fixture shapes and
         \texttt{"NaN"} handling; the timezone/DST engine; aggregation
         (bucket boundaries, partial buckets, null-safe means, station-zone
@@ -391,7 +489,7 @@ cache state; failures debuggable from a screenshot & bare row arrays \\
 %----------------------------------------------------------------------
 \section{Known limitations and future work}
 
-\begin{itemize}[nosep]
+\begin{itemize}
   \item \textbf{AuthN/AuthZ} is out of scope for an internal challenge
         service; the admin sync trigger is bearer-guarded as the pattern
         demonstration.
@@ -404,12 +502,5 @@ cache state; failures debuggable from a screenshot & bare row arrays \\
         render, error surfacing); visual/E2E browser automation would be the
         next investment.
 \end{itemize}
-
-\vspace{1cm}
-\noindent\rule{\linewidth}{0.4pt}\\
-\small
-Repository: \url{https://github.com/Xocket/aemet-antarctica-api} ---
-README quickstart, API docs at \texttt{/api/docs}, CI badges and the full
-requirements traceability matrix in \texttt{docs/REQUIREMENTS.md}.
 
 \end{document}

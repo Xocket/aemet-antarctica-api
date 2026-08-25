@@ -35,9 +35,18 @@ docs/report/*.aux
 docs/report/*.log
 docs/report/*.out
 docs/report/*.toc
+docs/report/*.pdf
 docs/report/*.synctex.gz
 docs/report/*.fls
 docs/report/*.fdb_latexmk
+/report.aux
+/report.log
+/report.out
+/report.toc
+
+# Local working files (not part of the public delivery)
+/report.md
+/DevelopmentChallenge_-_PythonWebAPI_FULL.md
 
 # OS / editor
 .DS_Store

@@ -96,6 +96,12 @@ describe("ExplorerPage", () => {
     expect(screen.getByTestId("analysis-toolbar")).toBeInTheDocument();
     expect(screen.getByTestId("modern-date-range-picker")).toBeInTheDocument();
 
+    // Pick a short window so the plain JSON path is exercised (the default
+    // window spans a year, which streams over SSE instead).
+    fireEvent.click(screen.getByLabelText("Select Observation Date and Time Range"));
+    fireEvent.click(screen.getByRole("button", { name: /Feb 2026 Benchmark/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Apply Window/i }));
+
     // Click Fetch Data to stream observation records
     fireEvent.click(screen.getByRole("button", { name: /Fetch Data/i }));
 

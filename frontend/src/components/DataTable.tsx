@@ -34,8 +34,8 @@ const columnHelper = createColumnHelper<Row>();
 export const DataTable = React.memo(function DataTable({ rows, aggregation, types }: DataTableProps) {
   const { timeFormat, decimalPrecision, decimalSeparator } = useSettings();
 
-  // DEFAULT SORT: Chronological ascending by date (earliest first)
-  const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: false }]);
+  // DEFAULT SORT: Chronological descending by date (newest first)
+  const [sorting, setSorting] = useState<SortingState>([{ id: "date", desc: true }]);
 
   const dstInfo = useMemo(() => detectDstTransition(rows), [rows]);
 

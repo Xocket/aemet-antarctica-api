@@ -30,8 +30,8 @@ export function ExplorerPage() {
   const initialFilters = useMemo<QueryFilters>(
     () => ({
       station: settings.defaultStation || "juan_carlos_i",
-      start: "2026-02-10T00:00:00",
-      end: "2026-02-12T00:00:00",
+      start: "2026-01-01T00:00:00",
+      end: "2026-12-31T23:59:59",
       tz: "UTC",
       aggregation: settings.defaultAggregation || "hourly",
       types: ["temperature", "pressure", "speed"],
@@ -244,10 +244,10 @@ export function ExplorerPage() {
             {response && response.data.length === 0 ? (
               <div className="telemetry-empty-surface" data-testid="state-empty">
                 <IconInfo size={32} />
-                <h2 className="empty-heading">No Observations in Query Window</h2>
+                <h2 className="empty-heading">No Sample Data Available</h2>
                 <p className="empty-explanation">
-                  No telemetry records exist for the selected time window. Adjust your
-                  dates or try another station.
+                  No sample data exists for the selected window. Try 2026-03-01, when a
+                  full day of both stations is available, or pick another station.
                 </p>
               </div>
             ) : (

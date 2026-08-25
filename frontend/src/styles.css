@@ -3674,3 +3674,86 @@ body {
 .log-level-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
 .log-level-warning { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
 .log-level-error { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
+
+/* Client-side data filters (ExplorerPage) */
+.metric-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.metric-filter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.metric-filter-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+.filter-count-note {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.metric-filter-inputs {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.metric-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.metric-filter-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+.metric-filter-bounds {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.metric-filter-input {
+  width: 64px;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+}
+.metric-filter-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.metric-filter-sep {
+  color: var(--color-text-muted);
+}
+.metric-filter-reset {
+  font-size: 12px;
+  padding: 5px 10px;
+  color: var(--color-accent);
+  background-color: transparent;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.metric-filter-reset:hover:not(:disabled) {
+  background-color: var(--color-accent-subtle);
+}
+.metric-filter-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

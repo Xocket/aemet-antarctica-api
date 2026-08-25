@@ -18,6 +18,7 @@ import { SettingsDrawer } from "../components/SettingsDrawer";
 import { TelemetrySummaryStrip } from "../components/TelemetrySummaryStrip";
 import { useSettings } from "../context/SettingsContext";
 import { useObservationsStream } from "../hooks/useObservationsStream";
+import { METRIC_UNITS } from "../types/api";
 import type { Metric, QueryFilters, Row } from "../types/api";
 
 export function ExplorerPage() {
@@ -87,6 +88,39 @@ export function ExplorerPage() {
       : ["temperature", "pressure", "speed"]);
   const effectiveAggregation = response?.meta.aggregation ?? armedFilters?.aggregation ?? "none";
   const recordsSoFar = progress?.records_so_far ?? previewRows.length;
+
+  // Client-side data filters: min/max per metric, AND logic. A row is shown in
+  // the table and the charts only when every active bound evaluates to true.
+  const [filterInputs, setFilterInputs] = useState<
+    Partial<Record<Metric, { min: string; max: string }>>
+  >({});
+
+  const setBound = (m: Metric, side: "min" | "max", value: string) =>
+    setFilterInputs((prev) => ({ ...prev, [m]: { ...prev[m], [side]: value } }));
+
+  const resetFilters = () => setFilterInputs({});
+
+  const filteredRows = useMemo(() => {
+    const active = (Object.keys(filterInputs) as Metric[]).filter((m) => {
+      const bounds = filterInputs[m];
+      return bounds !== undefined && (bounds.min !== "" || bounds.max !== "");
+    });
+    if (active.length === 0) return effectiveRows;
+    return effectiveRows.filter((row) =>
+      active.every((m) => {
+        const bounds = filterInputs[m]!;
+        const value = row[m];
+        if (value === null || value === undefined || Number.isNaN(value)) return false;
+        if (bounds.min !== "" && !Number.isNaN(Number(bounds.min)) && value < Number(bounds.min)) {
+          return false;
+        }
+        if (bounds.max !== "" && !Number.isNaN(Number(bounds.max)) && value > Number(bounds.max)) {
+          return false;
+        }
+        return true;
+      }),
+    );
+  }, [effectiveRows, filterInputs]);
 
   // Auto-collapse header and station selector upwards the moment data appears
   useEffect(() => {
@@ -240,6 +274,59 @@ export function ExplorerPage() {
               </div>
             )}
 
+            {/* Client-side data filters (table + charts, AND logic) */}
+            {effectiveRows.length > 0 && !livePreviewActive ? (
+              <section className="metric-filter-bar" aria-label="Data filters">
+                <div className="metric-filter-head">
+                  <span className="metric-filter-title">DATA FILTERS</span>
+                  <span className="filter-count-note font-tabular">
+                    Showing {filteredRows.length} of {effectiveRows.length}
+                  </span>
+                </div>
+                <div className="metric-filter-inputs">
+                  {effectiveTypes.map((m) => (
+                    <label key={m} className="metric-filter-group">
+                      <span className="metric-filter-label">
+                        {m === "temperature"
+                          ? "Temperature"
+                          : m === "pressure"
+                            ? "Pressure"
+                            : "Wind Speed"}{" "}
+                        ({METRIC_UNITS[m]})
+                      </span>
+                      <span className="metric-filter-bounds">
+                        <input
+                          type="number"
+                          className="metric-filter-input font-tabular"
+                          placeholder="min"
+                          value={filterInputs[m]?.min ?? ""}
+                          onChange={(e) => setBound(m, "min", e.target.value)}
+                          aria-label={`Minimum ${m}`}
+                        />
+                        <span className="metric-filter-sep">–</span>
+                        <input
+                          type="number"
+                          className="metric-filter-input font-tabular"
+                          placeholder="max"
+                          value={filterInputs[m]?.max ?? ""}
+                          onChange={(e) => setBound(m, "max", e.target.value)}
+                          aria-label={`Maximum ${m}`}
+                        />
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="metric-filter-reset"
+                  onClick={resetFilters}
+                  disabled={filteredRows.length === effectiveRows.length}
+                >
+                  Reset
+                </button>
+              </section>
+            ) : null}
+
             {/* Zero Records Case (final response only) */}
             {response && response.data.length === 0 ? (
               <div className="telemetry-empty-surface" data-testid="state-empty">
@@ -253,12 +340,12 @@ export function ExplorerPage() {
             ) : (
               <>
                 {/* Dominant Multi-Variable Timeseries Visualization */}
-                {effectiveRows.length > 0 ? (
+                {filteredRows.length > 0 ? (
                   <section
                     className="chart-visualization-section"
                     aria-label="Timeseries Telemetry Graphs"
                   >
-                    <MetricCharts rows={effectiveRows} types={effectiveTypes} />
+                    <MetricCharts rows={filteredRows} types={effectiveTypes} />
                   </section>
                 ) : null}
 
@@ -271,7 +358,7 @@ export function ExplorerPage() {
                 ) : null}
 
                 {/* Calibrated Tabular Data & Export Section */}
-                {effectiveRows.length > 0 ? (
+                {filteredRows.length > 0 ? (
                   <section
                     className="tabular-records-section"
                     aria-label="Calibrated Records Table"
@@ -280,7 +367,7 @@ export function ExplorerPage() {
                       <div className="table-heading-group">
                         <h3 className="table-heading-title">Observation Log</h3>
                         <span className="table-count-badge font-tabular">
-                          {effectiveRows.length}{" "}
+                          {filteredRows.length}{" "}
                           {effectiveAggregation === "none" ? "records" : "aggregated buckets"}
                           {livePreviewActive ? " (streaming…)" : ""}
                         </span>
@@ -294,7 +381,7 @@ export function ExplorerPage() {
                     </div>
 
                     <DataTable
-                      rows={effectiveRows}
+                      rows={filteredRows}
                       aggregation={effectiveAggregation}
                       types={effectiveTypes}
                     />

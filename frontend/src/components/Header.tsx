@@ -66,11 +66,6 @@ export function Header({ onOpenSettings, isSettingsOpen, timezone = "UTC" }: Hea
         <div className="header-brand-divider" />
 
         <div className="header-brand-center">
-          <img
-            src="/antartica_contour.svg"
-            alt="Antarctica Continent Contour"
-            className="header-antarctica-img"
-          />
           <h1 className="product-title">Meteorological Telemetry</h1>
           <a
             href="https://opendata.aemet.es/"

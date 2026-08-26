@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/Xocket/aemet-antarctica-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Xocket/aemet-antarctica-api/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
+[![Coverage](https://img.shields.io/badge/coverage-91%25-brightgreen.svg)](backend/tests)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Weather data for the two Spanish Antarctic research stations (**Gabriel de Castilla** and **Juan Carlos I**), read from AEMET OpenData, cached in SQLite, and shown in a web app with tables, charts and a wind-energy panel. Solution to the **GS Inima Development Challenge (Python Web API)**.
+Weather data for the two Spanish Antarctic research stations (**Gabriel de Castilla** and **Juan Carlos I**), read from AEMET OpenData, cached in SQLite, and shown in a web app with tables, charts and a wind-energy panel.
 
 > **Try it live:** <https://aemet.dbostan.com>, nothing to install, no API key needed.
 
@@ -19,6 +22,8 @@ Open <https://aemet.dbostan.com>. The app runs the exact code from this reposito
 
 ### Option B: Docker (recommended for local development)
 
+Run these commands from the project root after cloning. You need Docker installed.
+
 ```bash
 git clone https://github.com/Xocket/aemet-antarctica-api.git
 cd aemet-antarctica-api
@@ -28,12 +33,16 @@ docker compose up --build
 
 - Web app: <http://localhost:3000> · API docs: <http://localhost:8000/api/docs> · Health: <http://localhost:8000/healthz>
 
+The database lives in a Docker volume named `aemet_data`. It stays between runs, so a restarted stack keeps its cache. To start completely fresh, stop the stack and delete the volume: `docker compose down -v`, then `docker compose up --build`. The repository itself contains no data.
+
 ### Option C: Python + Node (terminal)
 
+Run these from the project root after cloning. You need **Python 3.12 with [`uv`](https://docs.astral.sh/uv/)** and **Node.js 20+ with npm**. The `.env` file lives in `backend/`, and both the backend and the frontend start from inside their own folders. You can also start the backend from the root, it finds the key either way.
+
 ```bash
-# backend (port 8000)
+# backend (port 8000) - run from the project root
 cd backend && uv sync && cp ../.env.example .env && uv run uvicorn app.main:app --reload --port 8000
-# frontend (port 5173), in a second terminal
+# frontend (port 5173), in a second terminal - also from the project root
 cd frontend && npm install && npm run dev
 ```
 
@@ -44,7 +53,7 @@ cd frontend && npm install && npm run dev
 ## What it does
 
 - **API** for temperature, pressure and wind speed, 10-minute granularity, raw or aggregated (hourly / daily / monthly), times in Europe/Madrid with the correct DST offset.
-- **Cache** in SQLite: cache-first reads, single-flight merging, token-bucket rate limiting, batched upserts, WAL mode. Cache stats are public (stations list); the log tail and the cache clear are token-protected admin tools.
+- **Cache** in SQLite: cache-first reads, single-flight merging, token-bucket rate limiting, batched upserts, WAL mode. Cache stats are public (stations list); the log tail and the cache clear are admin tools, protected by a token on the public instance and open locally.
 - **Web app**: table (sortable, paginated, CSV/JSON download), timeseries charts, wind-energy feasibility panel, polar station map, streaming progress for long queries.
 
 ## API reference

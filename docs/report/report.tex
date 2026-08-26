@@ -393,7 +393,7 @@ The answer is a cache-first read path with layered defences:
         eight-way concurrent test proves exactly one download occurs and the
         seven waiters report an effective cache hit.
   \item \textbf{Rate limiting \& retries.} A token bucket (0.5 req/s, burst
-        5) fronts every upstream call; 429 responses honour
+        2) fronts every upstream call; 429 responses honour
         \texttt{Retry-After}; transient 5xx/timeouts retry with exponential
         backoff and jitter; AEMET's asynchronous \texttt{datos} URLs (which
         404 until they are ready) are retried, bounded, before returning
@@ -597,9 +597,13 @@ what the next step would be:
 The remaining limitations:
 
 \begin{itemize}
-  \item \textbf{AuthN/AuthZ} is out of scope for an internal challenge
-        service; the admin sync trigger is bearer-guarded as the pattern
-        demonstration.
+  \item \textbf{Authentication.} The service is a public data service:
+        read endpoints are open, and the operator endpoints (log tail,
+        cache clear, manual sync) are bearer-guarded with a per-deployment
+        token (\texttt{ADMIN\_SYNC\_TOKEN}). On the public instance the
+        operator endpoints require that token; local runs without the
+        variable configured leave them open for convenience, which is
+        documented in the README.
   \item \textbf{Aggregations} are means; min/max/percentiles slot into the
         same \texttt{AggregatedRow} contract.
   \item \textbf{Frontend tests} cover the critical paths (query building,

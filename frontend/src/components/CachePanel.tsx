@@ -48,7 +48,7 @@ export function CachePanel({ active }: CachePanelProps) {
 
   const handleClear = useCallback(
     async (station: string | null) => {
-      if (!adminToken || confirming !== station) {
+      if (confirming !== station) {
         setConfirming(station);
         return;
       }
@@ -59,7 +59,11 @@ export function CachePanel({ active }: CachePanelProps) {
         setConfirming(null);
         setStations(await fetchStations());
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Cache clear failed.");
+        if (err instanceof ApiError && err.status === 401) {
+          setError("Cache clear is protected. Add the admin token in Settings above.");
+        } else {
+          setError(err instanceof ApiError ? err.message : "Cache clear failed.");
+        }
       } finally {
         setClearing(false);
       }
@@ -117,12 +121,8 @@ export function CachePanel({ active }: CachePanelProps) {
                       type="button"
                       className="segment-btn cache-clear-btn"
                       onClick={() => void handleClear(station.slug)}
-                      disabled={clearing || !adminToken}
-                      title={
-                        adminToken
-                          ? "Clear the cached data of this station"
-                          : "Add the admin token in Settings to clear the cache"
-                      }
+                      disabled={clearing}
+                      title="Clear the cached data of this station"
                     >
                       {confirming === station.slug ? "Confirm?" : "Clear"}
                     </button>
@@ -138,7 +138,7 @@ export function CachePanel({ active }: CachePanelProps) {
                     type="button"
                     className="segment-btn cache-clear-btn"
                     onClick={() => void handleClear(null)}
-                    disabled={clearing || withData.length === 0 || !adminToken}
+                    disabled={clearing || withData.length === 0}
                   >
                     {confirming === null ? "Clear all" : "Confirm?"}
                   </button>

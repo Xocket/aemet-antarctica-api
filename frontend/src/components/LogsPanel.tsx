@@ -40,9 +40,15 @@ export function LogsPanel({ active }: LogsPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      setRecords(await fetchServiceLogs(levelFilter === "ALL" ? null : levelFilter, 200, adminToken));
+      setRecords(
+        await fetchServiceLogs(levelFilter === "ALL" ? null : levelFilter, 200, adminToken),
+      );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load service logs.");
+      if (err instanceof ApiError && err.status === 401) {
+        setError("Logs are protected. Add the admin token in Settings above to see them.");
+      } else {
+        setError(err instanceof ApiError ? err.message : "Failed to load service logs.");
+      }
     } finally {
       setLoading(false);
     }
@@ -108,12 +114,6 @@ export function LogsPanel({ active }: LogsPanelProps) {
           {downloading ? "Saving..." : "CSV"}
         </button>
       </div>
-
-      {!adminToken ? (
-        <p className="setting-help logs-error">
-          Logs are protected. Add the admin token in Settings above to see them.
-        </p>
-      ) : null}
 
       {error ? <p className="setting-help logs-error">{error}</p> : null}
 

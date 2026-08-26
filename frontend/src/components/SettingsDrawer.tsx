@@ -273,9 +273,10 @@ export function SettingsDrawer({ isOpen, onClose }: SettingsDrawerProps) {
               <details className="faq-item">
                 <summary>What is the admin token for?</summary>
                 <p>
-                  The log tail and the cache clear are operator tools. The token is the
-                  ADMIN_SYNC_TOKEN from the backend .env. Cache stats are visible to
-                  everyone, clearing the cache needs the token.
+                  On the public instance, the log tail and the cache clear are protected
+                  by the ADMIN_SYNC_TOKEN from the backend .env. Locally the admin
+                  endpoints are open, so no token is needed. Cache stats are public
+                  everywhere.
                 </p>
               </details>
               <details className="faq-item">
